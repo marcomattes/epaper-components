@@ -110,7 +110,7 @@ jobs:
           exit 1
 
       - name: Start BrowserStack Local
-        uses: browserstack/github-actions/setup-local@93aebce225b754566349151c0676b26b005e591b # v1.0.4
+        uses: browserstack/github-actions/setup-local@e1ceb209003b8bf050dac07c9038347259fed39c # v1.1.0
         with:
           local-testing: start
           local-identifier: random
@@ -133,7 +133,7 @@ jobs:
 
       - name: Stop BrowserStack Local
         if: always()
-        uses: browserstack/github-actions/setup-local@93aebce225b754566349151c0676b26b005e591b # v1.0.4
+        uses: browserstack/github-actions/setup-local@e1ceb209003b8bf050dac07c9038347259fed39c # v1.1.0
         with:
           local-testing: stop
 
