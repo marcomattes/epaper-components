@@ -1,0 +1,14 @@
+{
+  // The same files as tsconfig.json, resolved the way Node resolves them: through
+  // the package's `exports` map instead of a `paths` alias, and with library
+  // checking on. That is what catches a declaration file with an extensionless
+  // relative import, which `Bundler` accepts and `nodenext` turns into `any`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "skipLibCheck": false,
+    "types": [],
+    "paths": {}
+  }
+}
