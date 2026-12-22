@@ -19,6 +19,7 @@ jobs:
   credentials:
     name: BrowserStack credentials
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions: {}
     outputs:
       available: ${{ steps.check.outputs.available }}

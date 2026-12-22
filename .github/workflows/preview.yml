@@ -40,19 +40,25 @@ env:
   PREVIEW_PATH: preview/pr-${{ github.event.pull_request.number }}
 
 jobs:
-  deploy:
+  # Pull-request code runs only in this job, which references no FTP secret. A
+  # build script, Vite plugin or dependency changed by the pull request can
+  # therefore alter what the preview shows, but not read the credentials of the
+  # production host. `deploy` handles the result as data.
+  build:
     # Pull requests from forks never receive the FTP credentials, so a deploy
     # would fail with empty secrets. Skipping is explicit rather than confusing.
     if: >-
       github.event.action != 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -60,10 +66,8 @@ jobs:
           node-version: 24
           cache: npm
 
-      # --ignore-scripts because this job checks out pull-request code: a
-      # postinstall hook added in a PR would otherwise run in the same job
-      # that holds the FTP credentials. Verified against the full pipeline —
-      # site, Storybook and tests all build without lifecycle scripts.
+      # --ignore-scripts: a postinstall hook added in a pull request has no
+      # reason to run. Site and Storybook both build without lifecycle scripts.
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
@@ -86,6 +90,37 @@ jobs:
           cp -r dist-site/. site/
           cp -r storybook-static/. site/storybook/
 
+      # Hidden files are included because the site ships an `.htaccess`.
+      - name: Upload preview
+        uses: actions/upload-artifact@v7
+        with:
+          name: preview-site
+          path: site/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # No checkout and no Node.js: this job holds the FTP credentials, so it
+  # downloads the finished files and uploads them, nothing else. It is skipped
+  # together with `build` for forks and for closed pull requests.
+  deploy:
+    needs: build
+    # Explicit rather than the implicit `success()`, which looks at every job up
+    # the chain: ci.yml calls this workflow behind a BrowserStack job that is
+    # legitimately skipped for website-only changes.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Download preview
+        uses: actions/download-artifact@v8
+        with:
+          name: preview-site
+          path: site/
+
       - name: Install lftp
         run: sudo apt-get update && sudo apt-get install -y lftp
 
@@ -107,16 +142,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Certificate verification is off by deliberate decision of the
-          # repository owner. The host presents a certificate whose common
-          # name does not match FTP_SERVER — normal on shared hosting, where
-          # the provider serves its own certificate — and deploy.yml has
-          # always run this way, because FTP-Deploy-Action does not verify
-          # either. The traffic is still encrypted; what is given up is the
-          # guarantee that the peer is who it claims to be, so a
-          # man-in-the-middle with any certificate would be accepted.
-          # Pointing FTP_SERVER at the name the certificate is issued for
-          # would let this be dropped.
+          # RISK: certificate verification is off. Anyone who can intercept the
+          # connection between the runner and the host can present any
+          # certificate, read the FTP password and gain write access to the
+          # production site. The encryption only protects against passive
+          # listening. The repository owner has accepted this because the shared
+          # host serves a certificate issued for a different name than
+          # FTP_SERVER. Pointing FTP_SERVER at the name on that certificate
+          # allows `ssl:verify-certificate` to be turned on. deploy.yml has the
+          # same exposure through FTP-Deploy-Action.
           ssl='set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate no;'
           if [ "$FTP_PROTOCOL" = "ftp" ]; then
             ssl='set ftp:ssl-protect-data true; set ssl:verify-certificate no;'
@@ -194,6 +228,7 @@ jobs:
       github.event.action == 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
