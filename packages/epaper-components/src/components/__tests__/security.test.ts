@@ -11,6 +11,7 @@
 //      up on their own; nothing there is hand-maintained per component.
 /// <reference types="vite/client" />
 import { afterEach, describe, it, expect } from 'vitest';
+import { setLocaleStrings, strings, type LocaleStrings } from '../../core/i18n';
 
 // Side-effect import of every component module, so each custom element is
 // registered before the sweep below enumerates them.
@@ -63,7 +64,7 @@ const scriptUrls = (el: Element): string[] =>
   URL_ATTRS.filter((name) => {
     const value = el.getAttribute(name);
     if (value == null || !URL.canParse(value, location.href)) return false;
-    return ['javascript:', 'data:'].includes(new URL(value, location.href).protocol);
+    return ['javascript:', 'vbscript:', 'data:'].includes(new URL(value, location.href).protocol);
   });
 
 /** Describes everything in the rendered subtree that no component renders by itself. */
@@ -497,6 +498,42 @@ describe('XSS prevention — sweep over every tag and attribute', () => {
             root.remove();
           }
           all.root.remove();
+        }
+      }
+      expect(failures).toEqual([]);
+      await settle();
+      expect(window.__pwn).toBeUndefined();
+    },
+    60_000,
+  );
+});
+
+// ---------------------------------------------------------------------------
+// The string table is the other way text reaches a template: an application
+// passes translations to `setLocaleStrings()`, often straight from a CMS or a
+// translation service. Every entry of one locale is replaced by a payload and
+// every component is mounted in that locale.
+// ---------------------------------------------------------------------------
+
+describe('XSS prevention — sweep over the string table', () => {
+  // A locale nothing else in the suite uses, because overrides are module state.
+  const LOCALE = 'zu';
+  const keys = Object.keys(strings(document.body)) as (keyof LocaleStrings)[];
+
+  it.each(XSS_PAYLOADS)(
+    '%s',
+    async (payload) => {
+      setLocaleStrings(LOCALE, Object.fromEntries(keys.map((key) => [key, payload])));
+      const failures: string[] = [];
+      for (const { tag, parents } of SWEEP_TARGETS) {
+        for (const parent of parents) {
+          const inner = `<${tag}></${tag}>`;
+          const root = mount(
+            `<div lang="${LOCALE}">${parent ? `<${parent}>${inner}${inner}</${parent}>` : inner}</div>`,
+          );
+          await settle(0);
+          for (const hit of injections(root)) failures.push(`${tag} → ${hit}`);
+          root.remove();
         }
       }
       expect(failures).toEqual([]);
