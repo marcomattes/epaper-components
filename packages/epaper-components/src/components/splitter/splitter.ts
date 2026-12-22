@@ -1,7 +1,9 @@
 import {
   addCleanup,
+  adoptContent,
   clampedNumAttr,
   define,
+  dropNode,
   EpaperElement,
   onGlobal,
   patchAttr,
@@ -84,15 +86,12 @@ export class ESplitter extends EpaperElement {
   }
 
   private _build(): void {
-    const first = this.querySelector<HTMLElement>(':scope > [slot="a"]');
-    const second = this.querySelector<HTMLElement>(':scope > [slot="b"]');
     const wrap = document.createElement('div');
     wrap.className = 'ink-splitter';
 
     const paneA = document.createElement('div');
     paneA.className = 'ink-splitter__pane';
     paneA.dataset['pane'] = 'a';
-    if (first) paneA.appendChild(first);
 
     const handle = document.createElement('div');
     handle.className = 'ink-splitter__handle';
@@ -102,10 +101,19 @@ export class ESplitter extends EpaperElement {
     const paneB = document.createElement('div');
     paneB.className = 'ink-splitter__pane';
     paneB.dataset['pane'] = 'b';
-    if (second) paneB.appendChild(second);
 
     wrap.append(paneA, handle, paneB);
-    this.replaceChildren(wrap);
+    adoptContent(this, () => wrap, {
+      root: '.ink-splitter',
+      slots: ['.ink-splitter__pane'],
+      place: (node) => {
+        const slot = (node as Element).slot;
+        if (slot === 'a' && !paneA.hasChildNodes()) return paneA;
+        if (slot === 'b' && !paneB.hasChildNodes()) return paneB;
+        // One element per pane, and nothing outside of them.
+        return dropNode(node);
+      },
+    });
     this._wrap = wrap;
     this._pa = paneA;
     this._pb = paneB;

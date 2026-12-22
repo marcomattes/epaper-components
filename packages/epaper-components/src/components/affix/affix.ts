@@ -1,4 +1,4 @@
-import { define, EpaperElement, numAttr } from '../../core/dom';
+import { define, EpaperElement, numAttr, wrapContent } from '../../core/dom';
 
 /**
  * @summary Wraps slotted content in a `position: sticky` container.
@@ -24,17 +24,11 @@ import { define, EpaperElement, numAttr } from '../../core/dom';
 export class EAffix extends EpaperElement {
   static readonly observedAttributes = ['offset-top'];
 
-  private _wired = false;
   private _wrap: HTMLElement | null = null;
 
   connectedCallback() {
-    if (this._wired) return;
-    this._wired = true;
-    const wrap = document.createElement('div');
-    wrap.className = 'ink-affix';
-    while (this.firstChild) wrap.appendChild(this.firstChild);
-    this.appendChild(wrap);
-    this._wrap = wrap;
+    if (this._wrap) return;
+    this._wrap = wrapContent(this, 'div', 'ink-affix');
     this._apply();
   }
 

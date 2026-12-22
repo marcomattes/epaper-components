@@ -1,11 +1,11 @@
 import {
   boolAttr,
-  captureWrap,
   define,
   EpaperElement,
   patchAttr,
   patchBoolAttr,
   safeUrl,
+  wrapContent,
 } from '../../core/dom';
 
 /**
@@ -40,8 +40,7 @@ export class ELink extends EpaperElement {
 
   connectedCallback() {
     if (!this._a) {
-      this._a = captureWrap(this, 'a') as HTMLAnchorElement;
-      this._a.className = 'ink-link';
+      this._a = wrapContent(this, 'a', 'ink-link') as HTMLAnchorElement;
     }
     this._render();
   }

@@ -1,11 +1,11 @@
 import {
   boolAttr,
-  captureWrap,
   define,
   EpaperElement,
   patchAttr,
   patchBoolAttr,
   patchText,
+  wrapContent,
 } from '../../core/dom';
 
 const PLACEMENTS = new Set(['top-right', 'top-left', 'bottom-right', 'bottom-left']);
@@ -35,8 +35,9 @@ export class ERibbon extends EpaperElement {
 
   connectedCallback() {
     if (!this._wrap) {
-      this._wrap = captureWrap(this, 'span');
-      this._wrap.className = 'ink-ribbon';
+      this._wrap = wrapContent(this, 'span', 'ink-ribbon', {
+        own: (el) => el.classList.contains('ink-ribbon__tag'),
+      });
       this._tag = document.createElement('span');
       this._tag.className = 'ink-ribbon__tag';
       this._wrap.appendChild(this._tag);

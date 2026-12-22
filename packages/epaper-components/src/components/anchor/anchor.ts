@@ -2,6 +2,7 @@ import {
   addCleanup,
   define,
   EpaperElement,
+  keepOutput,
   numAttr,
   observeItems,
   onGlobal,
@@ -97,7 +98,6 @@ export class EAnchor extends EpaperElement {
     nav.append(title, list);
     this._nav = nav;
     this._list = list;
-    this.appendChild(nav);
   }
 
   /** Authored items, excluding anything inside the rendered nav. */
@@ -110,6 +110,7 @@ export class EAnchor extends EpaperElement {
   private readonly _sync = (): void => {
     const list = this._list;
     if (!list) return;
+    keepOutput(this, this._nav!, '.ink-anchor');
     const items = this._entries();
 
     while (this._links.length > items.length) this._links.pop()!.closest('li')!.remove();

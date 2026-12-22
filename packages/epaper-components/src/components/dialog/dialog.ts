@@ -1,5 +1,6 @@
 import {
   addCleanup,
+  adoptContent,
   boolAttr,
   define,
   EpaperElement,
@@ -175,11 +176,6 @@ export class EDialog extends EpaperElement {
   }
 
   private _build(): void {
-    // Capture authored content before the wrapper replaces our children.
-    const footer = [...this.querySelectorAll<HTMLElement>(':scope > [slot="footer"]')];
-    for (const el of footer) el.remove();
-    const body = [...this.childNodes];
-
     const heading = this.getAttribute('heading') ?? '';
     const titleId = randId('ink-dialog-title');
 
@@ -195,12 +191,23 @@ export class EDialog extends EpaperElement {
     this._titleId = titleId;
 
     const bodyEl = dialog.querySelector<HTMLElement>('.ink-dialog__body')!;
-    for (const node of body) bodyEl.appendChild(node);
     const footerEl = dialog.querySelector<HTMLElement>('.ink-dialog__footer')!;
-    for (const el of footer) footerEl.appendChild(el);
-    footerEl.hidden = footer.length === 0;
-
-    this.replaceChildren(dialog);
+    const syncFooter = (): void => {
+      footerEl.hidden = !footerEl.hasChildNodes();
+    };
+    adoptContent(this, () => dialog, {
+      root: '.ink-dialog',
+      slots: ['.ink-dialog__body', '.ink-dialog__footer'],
+      place: (node) => ((node as Element).slot === 'footer' ? footerEl : bodyEl),
+      settle: (reseated) => {
+        syncFooter();
+        // Taking the `<dialog>` out of the document ended its modal state.
+        if (!reseated || !this.isConnected) return;
+        this._modal = false;
+        this._restoreOpenState();
+      },
+    });
+    syncFooter();
     this._dialog = dialog;
     this._headerEl = dialog.querySelector('.ink-dialog__header');
     this._titleEl = dialog.querySelector('.ink-dialog__title');

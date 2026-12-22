@@ -4,6 +4,7 @@ import {
   cloneItemBody,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
@@ -143,7 +144,6 @@ export class ECollapse extends EpaperElement {
   private _build(): void {
     const root = document.createElement('div');
     root.className = 'ink-collapse';
-    this.appendChild(root);
     this._root = root;
     this._sync();
   }
@@ -159,6 +159,7 @@ export class ECollapse extends EpaperElement {
   private readonly _sync = (): void => {
     const root = this._root;
     if (!root) return;
+    keepOutput(this, root, '.ink-collapse');
     this._syncing = true;
     const accordion = boolAttr(this, 'accordion');
     const defaultOpen = new Set(

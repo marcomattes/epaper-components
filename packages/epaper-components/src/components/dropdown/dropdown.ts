@@ -3,6 +3,7 @@ import {
   boolAttr,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   onGlobal,
   patchText,
@@ -48,9 +49,7 @@ export class EDropdown extends EpaperElement {
   connectedCallback() {
     if (!this._wired) {
       this._wired = true;
-      const trigger =
-        this.querySelector<HTMLElement>(':scope > [slot="trigger"]') ?? this._defaultTrigger();
-      this._build(trigger);
+      this._build();
     } else {
       // Nothing observed the items while the host was detached.
       this._sync();
@@ -113,12 +112,11 @@ export class EDropdown extends EpaperElement {
     return trigger;
   }
 
-  private _build(trigger: HTMLElement): void {
+  private _build(): void {
     const root = document.createElement('div');
     root.className = 'ink-dropdown';
     const triggerWrap = document.createElement('span');
     triggerWrap.dataset['trigger'] = '';
-    triggerWrap.appendChild(trigger);
 
     const menu = document.createElement('div');
     menu.id = randId('ink-dropdown-menu');
@@ -131,16 +129,29 @@ export class EDropdown extends EpaperElement {
     menu.hidden = true;
 
     root.append(triggerWrap, menu);
-    this.appendChild(root);
     this._root = root;
     this._trigger = triggerWrap;
     this._menu = menu;
     this._sync();
+  }
+
+  /** Render the authored trigger, whenever it arrives, or a default one. */
+  private _syncTrigger(): void {
+    const wrap = this._trigger!;
+    const authored = this.querySelector<HTMLElement>(':scope > [slot="trigger"]');
+    if (!authored && wrap.firstElementChild) return;
+    wrap.replaceChildren(authored ?? this._defaultTrigger());
     const control = this._triggerControl();
     control?.setAttribute('aria-haspopup', 'menu');
-    control?.setAttribute('aria-expanded', 'false');
-    control?.setAttribute('aria-controls', menu.id);
+    control?.setAttribute('aria-expanded', String(!this._menu!.hidden));
+    control?.setAttribute('aria-controls', this._menu!.id);
   }
+
+  /** Take the authored trigger back out of the output of a previous instance. */
+  private readonly _salvage = (stale: Element): void => {
+    const trigger = stale.querySelector(':scope > [data-trigger] > [slot="trigger"]');
+    if (trigger) this.appendChild(trigger);
+  };
 
   /** Authored items, excluding anything inside the rendered output. */
   private _items(): HTMLElement[] {
@@ -169,6 +180,8 @@ export class EDropdown extends EpaperElement {
   private readonly _sync = (): void => {
     const menu = this._menu;
     if (!menu) return;
+    keepOutput(this, this._root!, '.ink-dropdown', { take: this._salvage, sync: this._sync });
+    this._syncTrigger();
     const items = this._items();
     const rows = [...menu.children] as HTMLElement[];
 

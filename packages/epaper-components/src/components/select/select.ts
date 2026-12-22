@@ -3,6 +3,7 @@ import {
   boolAttr,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   onGlobal,
   patchAttr,
@@ -140,7 +141,6 @@ export class ESelect extends BaseFormControl {
 
       const note = requiredNote(randId('ink-select-required'));
       wrap.append(trigger, note, menu);
-      this.appendChild(wrap);
 
       this._wrap = wrap;
       this._trigger = trigger;
@@ -458,6 +458,7 @@ export class ESelect extends BaseFormControl {
   private readonly _sync = (): void => {
     const menu = this._menu;
     if (!menu) return;
+    keepOutput(this, this._wrap!, '.ink-select');
     const items = this._items();
 
     while (this._rows.length > items.length) this._rows.pop()!.li.remove();

@@ -1,4 +1,4 @@
-import { clampedNumAttr, define, EpaperElement, esc } from '../../core/dom';
+import { clampedNumAttr, define, EpaperElement, esc, wrapContent } from '../../core/dom';
 
 /** Line spacing as a multiple of the font size. */
 const LINE_HEIGHT = 1.25;
@@ -69,14 +69,13 @@ export class EWatermark extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    const wrap = document.createElement('div');
-    wrap.className = 'ink-watermark';
-    while (this.firstChild) wrap.appendChild(this.firstChild);
+    const wrap = wrapContent(this, 'div', 'ink-watermark', {
+      own: (el) => el.classList.contains('ink-watermark__layer'),
+    });
     const layer = document.createElement('div');
     layer.className = 'ink-watermark__layer';
     layer.setAttribute('aria-hidden', 'true');
     wrap.appendChild(layer);
-    this.appendChild(wrap);
     this._layer = layer;
     this._apply();
   }

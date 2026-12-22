@@ -1,4 +1,4 @@
-import { captureWrap, define, EpaperElement, patchAttr, patchClassModifier } from '../../core/dom';
+import { adoptContent, define, EpaperElement, patchAttr, patchClassModifier } from '../../core/dom';
 
 /**
  * Elements `as` may name. An allowlist, because `as` may carry untrusted input
@@ -76,8 +76,10 @@ export class EText extends EpaperElement {
   private _mountWrap(): void {
     const tag = this._requestedTag();
     this._tag = WRAP_TAGS.has(tag) ? tag : 'span';
-    this._wrap = captureWrap(this, this._tag);
-    this._wrap.classList.add('ink-text');
+    this._wrap = document.createElement(this._tag);
+    this._wrap.className = 'ink-text';
+    // Not `wrapContent`: a change of `as` swaps the wrapper for another tag.
+    adoptContent(this, () => this._wrap!, { root: '.ink-text' });
   }
 
   private _render(): void {

@@ -6,6 +6,7 @@ import {
   patchAttr,
   patchBoolAttr,
   patchText,
+  upgradeProps,
 } from '../../core/dom';
 import { hm, parseHM, parseYMD, ymd } from '../../core/date';
 import { isCalendarEvents } from '../../core/data';
@@ -146,6 +147,7 @@ export class EAgenda extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
+    upgradeProps(this, ['events']);
     this._parseEvents();
     this._build();
     this._render();

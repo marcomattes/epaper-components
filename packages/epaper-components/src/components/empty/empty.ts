@@ -1,4 +1,4 @@
-import { define, EpaperElement, esc, patchAttr, patchText } from '../../core/dom';
+import { adoptAction, define, EpaperElement, esc, patchAttr, patchText } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import { label } from '../../core/i18n';
 
@@ -33,23 +33,22 @@ export class EEmpty extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    const action = this.querySelector<HTMLElement>(':scope > [slot="action"]');
-    if (action) action.remove();
     const icon = this.getAttribute('icon') || 'doc';
     const title = label(this, 'title', 'noData');
     const desc = this.getAttribute('description') || '';
-    this.innerHTML = `<div class="ink-empty" role="status"${desc ? ' data-has-desc=""' : ''}>
+    const shell = document.createElement('div');
+    shell.innerHTML = `<div class="ink-empty" role="status"${desc ? ' data-has-desc=""' : ''}>
       <div class="ink-empty__icon" aria-hidden="true">${iconSvg(icon, 48)}</div>
       <div class="ink-empty__title">${esc(title)}</div>
       ${desc ? `<div class="ink-empty__desc">${esc(desc)}</div>` : ''}
       <div class="ink-empty__action"></div>
     </div>`;
-    this._root = this.firstElementChild as HTMLElement;
+    const root = shell.firstElementChild as HTMLElement;
+    this._root = root;
     this._iconWrap = this._root.querySelector('.ink-empty__icon');
     this._titleEl = this._root.querySelector('.ink-empty__title');
     this._descEl = this._root.querySelector('.ink-empty__desc');
-    this._actionWrap = this._root.querySelector('.ink-empty__action');
-    if (action && this._actionWrap) this._actionWrap.appendChild(action);
+    this._actionWrap = adoptAction(this, root, 'ink-empty');
   }
 
   attributeChangedCallback(name: string) {

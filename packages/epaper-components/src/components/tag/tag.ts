@@ -1,11 +1,11 @@
 import {
   addCleanup,
   boolAttr,
-  captureWrap,
   define,
   EpaperElement,
   patchBoolAttr,
   runCleanups,
+  wrapContent,
 } from '../../core/dom';
 import { t } from '../../core/i18n';
 
@@ -34,8 +34,9 @@ export class ETag extends EpaperElement {
 
   connectedCallback() {
     if (!this._wrap) {
-      this._wrap = captureWrap(this, 'span');
-      this._wrap.classList.add('ink-tag');
+      this._wrap = wrapContent(this, 'span', 'ink-tag', {
+        own: (el) => el.classList.contains('ink-tag__close'),
+      });
     }
     this._sync();
     this._bindButton();

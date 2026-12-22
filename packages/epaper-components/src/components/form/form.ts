@@ -1,11 +1,11 @@
 import {
+  adoptContent,
   boolAttr,
   define,
   EpaperElement,
-  observeItems,
   patchText,
   randId,
-  runCleanups,
+  wrapContent,
 } from '../../core/dom';
 import { label as labelOf, t } from '../../core/i18n';
 
@@ -43,10 +43,7 @@ export class EForm extends EpaperElement {
 
   connectedCallback() {
     if (!this._form) {
-      const form = document.createElement('form');
-      form.className = 'ink-form';
-      while (this.firstChild) form.appendChild(this.firstChild);
-      this.appendChild(form);
+      const form = wrapContent(this, 'form', 'ink-form') as HTMLFormElement;
       this._form = form;
       form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -148,6 +145,9 @@ export class EForm extends EpaperElement {
 }
 define('e-form', EForm);
 
+/** Prefix of the ids handed to controls that came without one. */
+const FIELD_ID = 'e-field';
+
 /**
  * @summary Labeled wrapper for a single form control with hint and error states.
  * @since v1.0.1
@@ -185,13 +185,19 @@ export class EFormItem extends EpaperElement {
     if (!this._root) {
       const controlWrap = document.createElement('div');
       controlWrap.dataset.control = '';
-      while (this.firstChild) controlWrap.appendChild(this.firstChild);
       const root = document.createElement('div');
       root.className = 'ink-form-item';
       root.appendChild(controlWrap);
-      this.appendChild(root);
       this._root = root;
       this._control = controlWrap;
+      const previous = this.querySelector(':scope > .ink-form-item');
+      adoptContent(this, () => root, {
+        root: '.ink-form-item',
+        slots: ['[data-control]'],
+        place: () => controlWrap,
+        settle: () => this._render(),
+      });
+      if (previous) this._reclaim(previous);
       // A value change is the user's answer to the error, so drop a message
       // taken from the control's validity once it is satisfied. Listening on
       // `this` keeps the listener collected with the element — no `onGlobal`.
@@ -208,32 +214,29 @@ export class EFormItem extends EpaperElement {
       this.addEventListener('change', settle);
       this.addEventListener('e-change', settle);
     }
-    // Children can arrive after the wrap: a parser-inserted control when the
-    // element upgrades early, or a host that builds the item first and appends
-    // the control afterwards. Reading them once at connect left those outside
-    // `[data-control]`, where nothing finds them — no label, no `required`, no
-    // error. Adopting them keeps the item honest about what it wraps.
-    observeItems(this, this._adopt, { isOutput: (n) => this._root?.contains(n) ?? false });
     this._render();
   }
 
-  disconnectedCallback() {
-    runCleanups(this);
+  /**
+   * Take over what a previous instance wrote onto the control, when this item
+   * starts from its output. Read as author-set, a cloned row would keep the
+   * original's id and describe its control by the original's hint.
+   */
+  private _reclaim(previous: Element): void {
+    const control = this._findControl();
+    if (!control) return;
+    const notes = [...previous.querySelectorAll(':scope > .ink-hint, :scope > .ink-error')];
+    this._resolvedControl = control;
+    this._describedByApplied =
+      notes.length > 0 &&
+      control.getAttribute('aria-describedby') === notes.map((n) => n.id).join(' ');
+    this._labelApplied = control.getAttribute('aria-label') === this.getAttribute('label');
+    this._requiredApplied = boolAttr(this, 'required') && control.hasAttribute('required');
+    this._errorApplied =
+      this.hasAttribute('error') &&
+      control.getAttribute('error-message') === this.getAttribute('error');
+    if (control.id.startsWith(FIELD_ID)) control.id = randId(FIELD_ID);
   }
-
-  /** Move any host child that is not the rendered root into the control slot. */
-  private readonly _adopt = (): void => {
-    const root = this._root;
-    const control = this._control;
-    if (!root || !control) return;
-    let moved = false;
-    for (const node of [...this.childNodes]) {
-      if (node === root) continue;
-      control.appendChild(node);
-      moved = true;
-    }
-    if (moved) this._render();
-  };
 
   attributeChangedCallback() {
     if (this._root) this._render();
@@ -386,7 +389,7 @@ export class EFormItem extends EpaperElement {
       this._describedByApplied = false;
     }
     if (!control) return;
-    if (!control.id) control.id = randId('e-field');
+    if (!control.id) control.id = randId(FIELD_ID);
     if (this._labelEl) this._labelEl.htmlFor = control.id;
 
     // A control that renders its own `label` is already named by it; replacing

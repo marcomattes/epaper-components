@@ -5,10 +5,19 @@
 // and `parse(s: string)` (used by `formResetCallback` and
 // `formStateRestoreCallback` to turn a string back into `T`).
 
-import { boolAttr, EpaperElement, patchAttr, randId } from './dom';
+import { boolAttr, EpaperElement, patchAttr, randId, upgradeProps } from './dom';
 
 /** Public properties a page or framework may assign before the element upgrades. */
-const UPGRADABLE = ['name', 'value', 'checked', 'disabled', 'required', 'readOnly'] as const;
+const UPGRADABLE = [
+  'name',
+  'data',
+  'options',
+  'value',
+  'checked',
+  'disabled',
+  'required',
+  'readOnly',
+] as const;
 
 /** Host attributes that name or describe the control and belong on its inner element. */
 const HOST_ARIA = ['aria-label', 'aria-labelledby', 'aria-describedby'];
@@ -111,13 +120,7 @@ export abstract class BaseFormControl<T = string> extends EpaperElement {
    * render calls it at the top of `connectedCallback`.
    */
   protected upgradeProperties(): void {
-    const own = this as unknown as Record<string, unknown>;
-    for (const name of UPGRADABLE) {
-      if (!Object.hasOwn(this, name)) continue;
-      const value = own[name];
-      delete own[name];
-      own[name] = value;
-    }
+    upgradeProps(this, UPGRADABLE);
   }
 
   /** The `<label>` elements associated with this control. (since v2.1.0) */

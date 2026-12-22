@@ -1,4 +1,11 @@
-import { define, EpaperElement, observeItems, patchAttr, runCleanups } from '../../core/dom';
+import {
+  define,
+  EpaperElement,
+  keepOutput,
+  observeItems,
+  patchAttr,
+  runCleanups,
+} from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 
 /**
@@ -134,6 +141,7 @@ export class EFloatButtonGroup extends BuildOnce {
   private readonly _sync = (): void => {
     const group = this._group;
     if (!group) return;
+    keepOutput(this, group, '.ink-fab-group');
     const items = this._items();
     const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
 
@@ -167,7 +175,6 @@ export class EFloatButtonGroup extends BuildOnce {
     group.className = 'ink-fab-group' + (horiz ? ' ink-fab-group--horizontal' : '');
 
     this._group = group;
-    this.appendChild(group);
     group.addEventListener('click', (event) => {
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-index]');
       if (!button) return;

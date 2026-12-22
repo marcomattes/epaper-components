@@ -1,4 +1,5 @@
 import {
+  adoptContent,
   define,
   EpaperElement,
   patchAttr,
@@ -83,17 +84,22 @@ export class ECardImage extends EpaperElement {
 
   connectedCallback() {
     if (!this._section) {
-      const footer = this.querySelector<HTMLElement>(':scope > [slot="footer"]');
-      if (footer) footer.remove();
-      this._footerSlot = footer;
       const body = document.createElement('div');
       body.className = 'ink-card__body';
-      while (this.firstChild) body.appendChild(this.firstChild);
       const section = document.createElement('section');
       section.className = 'ink-card';
-      this.appendChild(section);
+      section.appendChild(body);
       this._section = section;
       this._body = body;
+      adoptContent(this, () => section, {
+        root: '.ink-card',
+        slots: ['.ink-card__body', '.ink-card__footer'],
+        place: (node) => this._place(node),
+        settle: () => {
+          if (!this._footerSlot?.parentNode) this._footerSlot = null;
+          this._render();
+        },
+      });
     }
     this._render();
   }
@@ -102,11 +108,17 @@ export class ECardImage extends EpaperElement {
     if (this._section) this._render();
   }
 
+  /** The first `slot="footer"` goes to the footer, which `_render` puts it in. */
+  private _place(node: Node): HTMLElement | null {
+    if ((node as Element).slot !== 'footer' || this._footerSlot?.parentNode) return this._body;
+    this._footerSlot = node as HTMLElement;
+    return null;
+  }
+
   private _render(): void {
     const section = this._section!;
     this._syncCover(section, this.getAttribute('cover'));
     this._syncHeader(section, this.getAttribute('title'), this.getAttribute('eyebrow'));
-    if (this._body && this._body.parentElement !== section) section.appendChild(this._body);
     this._syncFooter(section);
   }
 
@@ -237,15 +249,17 @@ export class ECardImage extends EpaperElement {
   }
 
   private _syncFooter(section: HTMLElement): void {
-    if (!this._footerSlot) return;
+    if (!this._footerSlot) {
+      this._footer?.remove();
+      this._footer = null;
+      return;
+    }
     if (!this._footer) {
       this._footer = document.createElement('footer');
       this._footer.className = 'ink-card__footer';
-      this._footer.appendChild(this._footerSlot);
-      section.appendChild(this._footer);
-    } else if (this._footer.parentElement !== section) {
-      section.appendChild(this._footer);
     }
+    if (this._footer.parentElement !== section) section.appendChild(this._footer);
+    if (!this._footer.contains(this._footerSlot)) this._footer.appendChild(this._footerSlot);
   }
 }
 

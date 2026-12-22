@@ -7,6 +7,7 @@ import {
   patchBoolAttr,
   patchText,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import { formatDate, monthLabel, weekdayLabels } from '../../core/format';
@@ -63,6 +64,7 @@ export class ECalendar extends EpaperElement {
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['events']);
       this._wired = true;
       const today = new Date();
       this._view = { y: today.getFullYear(), m: today.getMonth() };

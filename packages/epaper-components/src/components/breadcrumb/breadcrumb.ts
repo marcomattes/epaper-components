@@ -1,6 +1,7 @@
 import {
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
@@ -65,7 +66,6 @@ export class EBreadcrumb extends EpaperElement {
       nav.className = 'ink-breadcrumb';
       nav.setAttribute('aria-label', t(this, 'breadcrumbLabel'));
       this._nav = nav;
-      this.appendChild(nav);
     }
     this._sync();
     observeItems(this, this._sync, {
@@ -97,6 +97,7 @@ export class EBreadcrumb extends EpaperElement {
   private readonly _sync = (): void => {
     const nav = this._nav;
     if (!nav) return;
+    keepOutput(this, nav, '.ink-breadcrumb');
     const items = this._items();
     const sep = this.getAttribute('separator') || '/';
 

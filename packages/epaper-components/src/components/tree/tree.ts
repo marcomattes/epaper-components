@@ -5,6 +5,7 @@ import {
   EpaperElement,
   patchAttr,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import { reflectJson } from '../../core/json-prop';
@@ -77,6 +78,7 @@ export class ETree extends EpaperElement {
 
   connectedCallback() {
     if (!this._built) {
+      upgradeProps(this, ['data']);
       this._config.selectionAttr = this._selectionAttr();
       this._view = new TreeView(this, this._config);
       this._loadData();

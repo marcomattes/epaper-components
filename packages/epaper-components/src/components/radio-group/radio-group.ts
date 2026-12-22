@@ -3,6 +3,7 @@ import {
   boolAttr,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
@@ -104,7 +105,6 @@ export class ERadioGroup extends BaseFormControl {
         'ink-radio-group' + (layout === 'vertical' ? ' ink-radio-group--vertical' : '');
       group.setAttribute('role', 'radiogroup');
       this._group = group;
-      this.appendChild(group);
 
       this._pristine = !this.hasAttribute('value');
       this._value = this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
@@ -205,6 +205,7 @@ export class ERadioGroup extends BaseFormControl {
   private readonly _sync = (): void => {
     const group = this._group;
     if (!group) return;
+    keepOutput(this, group, '.ink-radio-group');
     const items = this._items();
     const disabledAll = this._disabled;
     if (this._pristine && !this._value) {

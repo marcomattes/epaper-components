@@ -1,11 +1,12 @@
 import {
+  adoptContent,
   boolAttr,
   define,
+  dropNode,
   EpaperElement,
-  observeItems,
+  isContent,
   patchBoolAttr,
   patchText,
-  runCleanups,
 } from '../../core/dom';
 
 /**
@@ -48,101 +49,72 @@ export class EList extends EpaperElement {
   private _body: HTMLElement | null = null;
   private _headerTitle: HTMLElement | null = null;
   private _header: HTMLElement | null = null;
+  private _footer: HTMLElement | null = null;
   private _customHeader = false;
   private _ordered = false;
+  private _adopt: (() => void) | null = null;
 
   connectedCallback() {
     if (this._wired) {
-      // Rows appended while the host was detached went unobserved.
-      this._adopt();
-      this._observe();
+      // Rows appended while the host was detached belong to this paint.
+      this._adopt!();
       return;
     }
     this._wired = true;
 
-    const headerSlot = this.querySelector<HTMLElement>(':scope > [slot="header"]');
-    const footerSlot = this.querySelector<HTMLElement>(':scope > [slot="footer"]');
-    if (headerSlot) headerSlot.remove();
-    if (footerSlot) footerSlot.remove();
-
-    const items = [...this.children];
-
     const root = document.createElement('div');
     root.className = 'ink-list';
     root.setAttribute('role', 'list');
-
-    const headerTitle = this.getAttribute('header-title') || '';
-    if (headerSlot || headerTitle) {
-      const header = document.createElement('div');
-      header.className = 'ink-list__header';
-      this._header = header;
-      this._customHeader = !!headerSlot;
-      if (headerSlot) {
-        header.appendChild(headerSlot);
-      } else {
-        const t = document.createElement('div');
-        t.className = 'ink-list__header-title';
-        t.textContent = headerTitle;
-        header.appendChild(t);
-        this._headerTitle = t;
-      }
-      root.appendChild(header);
-    }
-
     this._ordered = boolAttr(this, 'ordered');
     const body = document.createElement(this._ordered ? 'ol' : 'div');
     body.className = 'ink-list__body';
-    for (const it of items) body.appendChild(it);
     root.appendChild(body);
     this._body = body;
-
-    if (footerSlot) {
-      const footer = document.createElement('div');
-      footer.className = 'ink-list__footer';
-      footer.appendChild(footerSlot);
-      root.appendChild(footer);
-    }
-
-    this.replaceChildren(root);
     this._root = root;
+    this._adopt = adoptContent(this, () => root, {
+      root: '.ink-list',
+      slots: ['.ink-list__header', '.ink-list__body', '.ink-list__footer'],
+      own: (el) => el.matches('.ink-list__header > .ink-list__header-title:not([slot])'),
+      place: this._place,
+      settle: this._syncRegions,
+    });
+    this._syncRegions();
     this._sync();
-    this._observe();
   }
 
-  disconnectedCallback() {
-    runCleanups(this);
-  }
-
-  /**
-   * Adopt rows appended after the first render.
-   *
-   * The body is a real element, not a slot, so a row appended to the host
-   * afterwards became a sibling of `.ink-list` instead of a child of it: no
-   * divider, no ordered counter, outside the border. Hosts worked around it by
-   * re-mounting the whole list, which is the full repaint this library exists
-   * to avoid.
-   */
-  private _observe(): void {
-    observeItems(this, this._adopt, { isOutput: (n) => this._root?.contains(n) ?? false });
-  }
-
-  private readonly _adopt = (): void => {
-    const root = this._root;
-    const body = this._body;
-    if (!root || !body) return;
-    let moved = false;
-    for (const node of [...this.childNodes]) {
-      if (node === root) continue;
-      // Late header/footer slots still belong to their own regions; anything
-      // else is a row.
-      if (node instanceof HTMLElement && node.getAttribute('slot')) {
-        node.remove();
-        continue;
-      }
-      body.appendChild(node);
-      moved = true;
+  /** Header and footer slots have regions of their own; anything else is a row. */
+  private readonly _place = (node: Node): Element | null => {
+    const slot = (node as Element).slot;
+    if (slot === 'footer') return (this._footer ??= this._region('footer', null));
+    if (slot === 'header') {
+      this._header ??= this._region('header', this._body);
+      this._headerTitle?.remove();
+      this._headerTitle = null;
+      this._customHeader = true;
+      return this._header;
     }
-    if (moved) this._sync();
+    return isContent(node) ? this._body : dropNode(node);
+  };
+
+  private _region(name: string, before: Node | null): HTMLElement {
+    const region = document.createElement('div');
+    region.className = `ink-list__${name}`;
+    this._root!.insertBefore(region, before);
+    return region;
+  }
+
+  /** Drop the regions whose content is gone, and fall back to `header-title`. */
+  private readonly _syncRegions = (): void => {
+    if (this._footer && !this._footer.hasChildNodes()) {
+      this._footer.remove();
+      this._footer = null;
+    }
+    if (this._customHeader && !this._header!.hasChildNodes()) {
+      this._header!.remove();
+      this._header = null;
+      this._customHeader = false;
+    }
+    this._syncHeaderTitle();
   };
 
   attributeChangedCallback(name: string) {
@@ -181,14 +153,11 @@ export class EList extends EpaperElement {
     if (!this._root || this._customHeader) return;
     const value = this.getAttribute('header-title') || '';
     if (value && !this._header) {
-      const header = document.createElement('div');
-      header.className = 'ink-list__header';
+      const header = this._region('header', this._body);
       const title = document.createElement('div');
       title.className = 'ink-list__header-title';
       title.textContent = value;
       header.appendChild(title);
-      const body = this._root.querySelector('.ink-list__body');
-      this._root.insertBefore(header, body);
       this._header = header;
       this._headerTitle = title;
     } else if (!value && this._header) {
@@ -225,67 +194,77 @@ export class EListItem extends EpaperElement {
   private _titleEl: HTMLElement | null = null;
   private _descEl: HTMLElement | null = null;
   private _customContent = false;
+  private _main: HTMLElement | null = null;
 
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    const leading = this.querySelector<HTMLElement>(':scope > [slot="leading"]');
-    const trailing = this.querySelector<HTMLElement>(':scope > [slot="trailing"]');
-    if (leading) leading.remove();
-    if (trailing) trailing.remove();
-
-    const title = this.getAttribute('title') || '';
-    const desc = this.getAttribute('description') || '';
-    const hasSlot = [...this.childNodes].some(
-      (n) =>
-        n.nodeType === Node.ELEMENT_NODE ||
-        (n.nodeType === Node.TEXT_NODE && (n.textContent || '').trim() !== ''),
-    );
-    this._customContent = hasSlot;
-
     this.setAttribute('role', 'listitem');
     const row = document.createElement('div');
     row.className = 'ink-list__item';
-
-    if (leading) {
-      const wrap = document.createElement('div');
-      wrap.className = 'ink-list__leading';
-      wrap.appendChild(leading);
-      row.appendChild(wrap);
-    }
-
     const main = document.createElement('div');
     main.className = 'ink-list__main';
-    if (hasSlot) {
-      while (this.firstChild) main.appendChild(this.firstChild);
-    } else {
-      if (title) {
-        const t = document.createElement('div');
-        t.className = 'ink-list__title';
-        t.textContent = title;
-        main.appendChild(t);
-        this._titleEl = t;
-      }
-      if (desc) {
-        const d = document.createElement('div');
-        d.className = 'ink-list__desc';
-        d.textContent = desc;
-        main.appendChild(d);
-        this._descEl = d;
-      }
-    }
     row.appendChild(main);
-
-    if (trailing) {
-      const wrap = document.createElement('div');
-      wrap.className = 'ink-list__trailing';
-      wrap.appendChild(trailing);
-      row.appendChild(wrap);
-    }
-
-    this.appendChild(row);
     this._row = row;
+    this._main = main;
+    adoptContent(this, () => row, {
+      root: '.ink-list__item',
+      slots: ['.ink-list__leading', '.ink-list__main', '.ink-list__trailing'],
+      own: (el) => this._isGenerated(el),
+      place: (node) => this._place(node),
+      settle: this._syncMain,
+    });
+    this._syncMain();
   }
+
+  /**
+   * Whether `el` is a title or description rendered from the attributes, by
+   * this row or by the instance it was cloned from. An author may use the same
+   * classes for custom content, so a previous row only counts as generated
+   * when it holds nothing else.
+   */
+  private _isGenerated(el: Element): boolean {
+    if (el === this._titleEl || el === this._descEl) return true;
+    const box = el.parentElement!;
+    return (
+      box !== this._main &&
+      box.classList.contains('ink-list__main') &&
+      (this.hasAttribute('title') || this.hasAttribute('description')) &&
+      [...box.children].every((c) => c.matches('.ink-list__title, .ink-list__desc'))
+    );
+  }
+
+  /** The first `leading` and `trailing` node get their own cell; the rest is content. */
+  private _place(node: Node): Element | null {
+    const slot = (node as Element).slot;
+    if (slot !== 'leading' && slot !== 'trailing') return this._main;
+    const row = this._row!;
+    const cls = `ink-list__${slot}`;
+    let cell = row.querySelector(`:scope > .${cls}`);
+    if (cell) return cell.hasChildNodes() ? this._main : cell;
+    cell = document.createElement('div');
+    cell.className = cls;
+    row.insertBefore(cell, slot === 'leading' ? this._main : null);
+    return cell;
+  }
+
+  /** Render `title` and `description` as long as there is no custom content. */
+  private readonly _syncMain = (): void => {
+    for (const cell of this._row!.querySelectorAll(':scope > div')) {
+      if (cell !== this._main && !cell.hasChildNodes()) cell.remove();
+    }
+    this._customContent = [...this._main!.childNodes].some(
+      (n) => n !== this._titleEl && n !== this._descEl && isContent(n),
+    );
+    if (this._customContent) {
+      this._titleEl?.remove();
+      this._descEl?.remove();
+      this._titleEl = this._descEl = null;
+    } else {
+      this.attributeChangedCallback('title');
+      this.attributeChangedCallback('description');
+    }
+  };
 
   attributeChangedCallback(name: string) {
     if (!this._wired || !this._row || this._customContent) return;
@@ -318,8 +297,7 @@ export class EListItem extends EpaperElement {
       const el = document.createElement('div');
       el.className = className;
       el.textContent = v;
-      const main = this._row!.querySelector<HTMLElement>('.ink-list__main');
-      if (main) insert(main, el);
+      insert(this._main!, el);
       return el;
     }
     if (v && existing) {

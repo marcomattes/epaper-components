@@ -2,6 +2,7 @@ import {
   addCleanup,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
@@ -48,7 +49,6 @@ export class ESegmented extends EpaperElement {
       container.className = 'ink-segmented';
       container.setAttribute('role', 'radiogroup');
       this._container = container;
-      this.appendChild(container);
     }
     this._sync();
     this.addEventListener('click', this._onClick);
@@ -118,6 +118,7 @@ export class ESegmented extends EpaperElement {
   private readonly _sync = (): void => {
     const container = this._container;
     if (!container) return;
+    keepOutput(this, container, '.ink-segmented');
     const segments = this._segments();
 
     while (this._buttons.length > segments.length) this._buttons.pop()!.remove();

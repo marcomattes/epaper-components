@@ -3,6 +3,7 @@ import {
   define,
   EpaperElement,
   intAttr,
+  keepOutput,
   patchAttr,
   removeCleanup,
   runCleanups,
@@ -60,7 +61,6 @@ export class EToc extends EpaperElement {
     if (!this._wired) {
       this._wired = true;
       this._anchor = document.createElement('e-anchor');
-      this.appendChild(this._anchor);
     }
     this._sync();
     this._observeRoot();
@@ -115,6 +115,7 @@ export class EToc extends EpaperElement {
   private readonly _sync = (): void => {
     const anchor = this._anchor;
     if (!anchor) return;
+    keepOutput(this, anchor, 'e-anchor');
     const [min] = this._levelRange();
     const headings = this._headings();
 

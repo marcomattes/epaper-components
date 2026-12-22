@@ -3,6 +3,7 @@ import {
   boolAttr,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
@@ -131,7 +132,6 @@ export class ECheckboxGroup extends BaseFormControl {
       container.style.flexWrap = 'wrap';
       this._container = container;
       this._note = requiredNote(randId('ink-cbox-required'));
-      this.append(container, this._note);
 
       const initial = this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
       this._value = this._split(initial).join(',');
@@ -220,6 +220,8 @@ export class ECheckboxGroup extends BaseFormControl {
   private readonly _sync = (): void => {
     const container = this._container;
     if (!container) return;
+    keepOutput(this, container, 'div[role="group"]');
+    keepOutput(this, this._note!, 'span[id^="ink-cbox-required"]');
     const items = this._items();
     const selected = new Set(this._selection());
     const disabledAll = this._disabled;

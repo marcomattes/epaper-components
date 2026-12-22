@@ -4,6 +4,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   addCleanup,
+  adoptAction,
+  adoptContent,
   boolAttr,
   captureWrap,
   clampedNumAttr,
@@ -13,6 +15,8 @@ import {
   esc,
   html,
   intAttr,
+  isContent,
+  keepOutput,
   numAttr,
   observeItems,
   onGlobal,
@@ -24,6 +28,8 @@ import {
   runCleanups,
   safeUrl,
   syncEyebrowTitle,
+  upgradeProps,
+  wrapContent,
   type EyebrowTitleRefs,
 } from './dom';
 
@@ -1039,5 +1045,218 @@ describe('cloneItemBody with an empty id (v2.0.0)', () => {
     expect(label.getAttribute('id')).toBe('');
     expect(input.id).not.toBe('x');
     expect(label.getAttribute('for')).toBe(input.id);
+  });
+});
+
+/** Run `fn` as if the parser were still working on the document. */
+const whileLoading = async (fn: () => Promise<void> | void): Promise<void> => {
+  Object.defineProperty(document, 'readyState', { configurable: true, value: 'loading' });
+  try {
+    await fn();
+  } finally {
+    delete (document as { readyState?: unknown }).readyState;
+  }
+};
+
+const hostWith = (markup: string): HTMLElement => {
+  const host = document.createElement('div');
+  host.innerHTML = markup;
+  document.body.appendChild(host);
+  return host;
+};
+
+describe('isContent (v2.1.0)', () => {
+  it('counts elements and text, but neither whitespace nor comments', () => {
+    const host = hostWith('<b></b>text<!--c-->');
+    host.append(' \n');
+    expect([...host.childNodes].map(isContent)).toEqual([true, true, false, false]);
+    host.remove();
+  });
+});
+
+describe('adoptContent (v2.1.0)', () => {
+  const own = (el: Element): boolean => el.classList.contains('own');
+  const tail = (wrap: HTMLElement): HTMLElement => {
+    const el = document.createElement('i');
+    el.className = 'own';
+    wrap.appendChild(el);
+    return el;
+  };
+
+  it('moves the children, then whatever is added, around its own nodes', async () => {
+    const host = hostWith('b');
+    const wrap = wrapContent(host, 'span', 'root', { own });
+    tail(wrap).textContent = '|';
+    host.append('c', 'd');
+    host.prepend('a');
+    await flush();
+    expect(host.innerHTML).toBe('<span class="root">abcd<i class="own">|</i></span>');
+    host.remove();
+  });
+
+  it('puts first content in front of its own nodes', async () => {
+    const host = hostWith('');
+    const wrap = wrapContent(host, 'span', 'root', { own });
+    tail(wrap);
+    host.prepend('a');
+    await flush();
+    expect(wrap.innerHTML).toBe('a<i class="own"></i>');
+    host.remove();
+  });
+
+  it('empties and restores a root that was replaced, and reports it', async () => {
+    const host = hostWith('old');
+    const settle = vi.fn();
+    const wrap = wrapContent(host, 'span', 'root', { own, settle });
+    const mark = tail(wrap);
+    expect(settle).not.toHaveBeenCalled();
+
+    host.textContent = 'new';
+    await flush();
+    expect([...host.childNodes]).toEqual([wrap]);
+    expect(wrap.firstChild!.nodeValue).toBe('new');
+    expect(wrap.lastChild).toBe(mark);
+    expect(settle.mock.calls).toEqual([[true]]);
+
+    host.append('er');
+    await flush();
+    expect(settle.mock.calls).toEqual([[true], [false]]);
+    host.remove();
+  });
+
+  it('settles: a run that finds everything in place writes nothing', async () => {
+    const host = hostWith('x');
+    const wrap = document.createElement('span');
+    const run = adoptContent(host, () => wrap, { root: '.root' });
+    host.append('y');
+    await flush();
+    const writes = watch(host, { childList: true, subtree: true });
+    run();
+    await flush();
+    expect(writes()).toEqual([]);
+    host.remove();
+  });
+
+  it('adopts what was added while the host was detached', async () => {
+    const host = hostWith('x');
+    const wrap = wrapContent(host, 'span', 'root');
+    host.remove();
+    host.append('y');
+    await flush();
+    expect(wrap.textContent).toBe('xy');
+  });
+
+  it('unwraps previous output, leaving behind what it rendered itself', () => {
+    const host = hostWith('\n<span class="root">x<b>y</b><i class="own"></i></span>\n');
+    const wrap = wrapContent(host, 'span', 'root', { own });
+    expect(host.children).toHaveLength(1);
+    expect(wrap.innerHTML.trim()).toBe('x<b>y</b>');
+    host.remove();
+  });
+
+  it('leaves the same class alone beside other content', () => {
+    const markup = 'text <span class="root">x</span>';
+    const host = hostWith(markup);
+    const wrap = wrapContent(host, 'span', 'root');
+    expect(wrap.innerHTML).toBe(markup);
+    host.remove();
+  });
+
+  it('leaves a look-alike without the expected containers alone', () => {
+    const host = hostWith('<div class="root">mine</div>');
+    const root = document.createElement('div');
+    root.innerHTML = '<p class="slot"></p>';
+    const slot = root.firstElementChild!;
+    adoptContent(host, () => root, { root: '.root', slots: ['.slot'], place: () => slot });
+    expect(slot.innerHTML).toBe('<div class="root">mine</div>');
+    host.remove();
+  });
+
+  it('waits for the parser before it takes previous output apart', async () => {
+    const host = hostWith('<span class="root">first</span>');
+    let wrap!: HTMLElement;
+    await whileLoading(async () => {
+      wrap = wrapContent(host, 'span', 'root');
+      await flush();
+      // The parser is still inside the old root and keeps writing to it.
+      const old = host.querySelector('.root')!;
+      expect(old).not.toBe(wrap);
+      old.append(' second');
+      host.append('\n');
+      await flush();
+      expect(host.children).toHaveLength(2);
+    });
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    expect(host.children).toHaveLength(1);
+    expect(wrap.textContent!.trim()).toBe('first second');
+    host.remove();
+  });
+
+  it('does not wait once the parser has moved past the host', async () => {
+    const host = hostWith('<span class="root">x</span>');
+    host.after(document.createElement('hr'));
+    await whileLoading(() => {
+      wrapContent(host, 'span', 'root');
+    });
+    expect(host.innerHTML).toBe('<span class="root">x</span>');
+    host.nextSibling!.remove();
+    host.remove();
+  });
+
+  it('adoptAction takes the action and drops the rest', async () => {
+    const host = hostWith('text<b slot="action">go</b>');
+    const root = document.createElement('div');
+    root.innerHTML = '<p class="x__action"></p>';
+    const action = adoptAction(host, root, 'x');
+    host.append('late');
+    await flush();
+    expect(host.textContent).toBe('go');
+    expect(action.className).toBe('x__action');
+    host.remove();
+  });
+});
+
+describe('keepOutput (v2.1.0)', () => {
+  it('attaches the root, removes a previous one and is then idle', () => {
+    const host = hostWith('<b></b><nav><ul class="out"></ul></nav>');
+    const root = document.createElement('nav');
+    root.innerHTML = '<ul class="out"></ul>';
+    keepOutput(host, root, 'nav > .out');
+    expect([...host.children].map((el) => el.localName)).toEqual(['b', 'nav']);
+    expect(host.lastElementChild).toBe(root);
+    const writes = watch(host, { childList: true });
+    keepOutput(host, root, 'nav > .out');
+    expect(writes()).toEqual([]);
+    host.remove();
+  });
+
+  it('salvages from previous output only once the parser is done', async () => {
+    const host = hostWith('<div class="out"><b></b></div>');
+    const root = document.createElement('div');
+    const take = vi.fn((stale: Element) => host.append(...stale.children));
+    const sync = (): void => keepOutput(host, root, '.out', { take, sync });
+    await whileLoading(sync);
+    expect(take).not.toHaveBeenCalled();
+    expect(host.children).toHaveLength(2);
+    document.dispatchEvent(new Event('DOMContentLoaded'));
+    expect(take).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('.out')).toBeNull();
+    expect(host.querySelector('b')).not.toBeNull();
+    host.remove();
+  });
+});
+
+describe('upgradeProps (v2.1.0)', () => {
+  it('hands an own property to the accessor it shadows', () => {
+    const seen: unknown[] = [];
+    const proto = Object.create(HTMLElement.prototype, {
+      data: { set: (v: unknown) => seen.push(v), configurable: true },
+    }) as object;
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'data', { value: 1, configurable: true, writable: true });
+    Object.setPrototypeOf(el, proto);
+    upgradeProps(el, ['data', 'missing']);
+    expect(seen).toEqual([1]);
+    expect(Object.hasOwn(el, 'data')).toBe(false);
   });
 });

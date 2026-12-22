@@ -1,11 +1,11 @@
 import {
   boolAttr,
-  captureWrap,
   define,
   EpaperElement,
   numAttr,
   patchAttr,
   patchText,
+  wrapContent,
 } from '../../core/dom';
 
 /**
@@ -29,8 +29,9 @@ export class EBadgeCount extends EpaperElement {
 
   connectedCallback() {
     if (!this._wrap) {
-      this._wrap = captureWrap(this, 'span');
-      this._wrap.classList.add('ink-badge-count');
+      this._wrap = wrapContent(this, 'span', 'ink-badge-count', {
+        own: (el) => el.matches('.ink-badge-count__num, .ink-badge-count__dot'),
+      });
     }
     this._render();
   }

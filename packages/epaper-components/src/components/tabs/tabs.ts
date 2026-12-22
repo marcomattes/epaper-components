@@ -2,6 +2,7 @@ import {
   addCleanup,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchBoolAttr,
@@ -112,7 +113,6 @@ export class ETabs extends EpaperElement {
       wrap.appendChild(strip);
       this._wrap = wrap;
       this._strip = strip;
-      this.appendChild(wrap);
 
       // An authored `value` is the stronger statement of intent — it is the
       // attribute a host keeps in sync — so it outranks `default-value`.
@@ -144,10 +144,23 @@ export class ETabs extends EpaperElement {
     );
   }
 
+  /**
+   * Hand the panels of a previous instance back to their tabs. They hold the
+   * authored content: `_patchRow` moves it there, out of the carrier.
+   */
+  private readonly _salvage = (stale: Element): void => {
+    const panels = [...stale.querySelectorAll<HTMLElement>(':scope > .ink-tabs__panel')];
+    for (const item of this._items()) {
+      const at = panels.findIndex((p) => p.dataset['panel'] === keyOf(item));
+      if (at >= 0) item.append(...panels.splice(at, 1)[0]!.childNodes);
+    }
+  };
+
   private readonly _sync = (): void => {
     const wrap = this._wrap;
     const strip = this._strip;
     if (!wrap || !strip) return;
+    keepOutput(this, wrap, '.ink-tabs', { take: this._salvage, sync: this._sync });
     const items = this._items();
 
     for (const stale of this._keys) {

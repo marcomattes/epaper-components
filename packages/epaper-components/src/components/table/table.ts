@@ -7,6 +7,7 @@ import {
   patchBoolAttr,
   patchText,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { formatDate, formatNumber, type NumberFormatOptions } from '../../core/format';
 import { reflectJson } from '../../core/json-prop';
@@ -253,6 +254,7 @@ export class ETable extends EpaperElement {
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['columns', 'data']);
       this._wired = true;
       this._readColumns();
       this._readRows();

@@ -1,11 +1,11 @@
 import {
   addCleanup,
   boolAttr,
-  captureWrap,
   define,
   EpaperElement,
   patchBoolAttr,
   runCleanups,
+  wrapContent,
 } from '../../core/dom';
 
 /**
@@ -33,11 +33,8 @@ export class EChip extends EpaperElement {
 
   connectedCallback() {
     if (!this._wrap) {
-      const inner = captureWrap(this, 'button');
-      inner.className = 'ink-chip';
-      const btn = inner as HTMLButtonElement;
-      btn.type = 'button';
-      this._wrap = btn;
+      this._wrap = wrapContent(this, 'button', 'ink-chip') as HTMLButtonElement;
+      this._wrap.type = 'button';
     }
     this._wrap.addEventListener('click', this._onClick);
     addCleanup(this, () => this._wrap?.removeEventListener('click', this._onClick));

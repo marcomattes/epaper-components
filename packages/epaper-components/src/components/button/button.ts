@@ -1,4 +1,5 @@
 import {
+  adoptContent,
   boolAttr,
   define,
   EpaperElement,
@@ -7,6 +8,9 @@ import {
   patchClassModifier,
   safeUrl,
 } from '../../core/dom';
+
+/** Glyph of the destructive variant; also how a previous render of it is recognised. */
+const TRASH_PATH = 'M2 4h10M5 4V2.5h4V4M3.5 4l.7 8.5h5.6l.7-8.5M6 6.5v4M8 6.5v4';
 
 /** Submission attributes the inner native button carries verbatim. */
 const FORWARDED = ['name', 'value', 'form', 'formenctype', 'formmethod', 'formtarget'];
@@ -102,14 +106,19 @@ export class EButton extends EpaperElement {
     const variant = this._variant();
     const disabled = boolAttr(this, 'disabled');
     const autofocus = boolAttr(this, 'autofocus');
-    const content = [...this.childNodes];
     const button = document.createElement('button');
     button.className = `ink-btn ink-btn--${variant}`;
     button.disabled = disabled;
     button.autofocus = autofocus;
-    button.append(...content);
-    this.replaceChildren(button);
     this._btn = button;
+    adoptContent(this, () => button, {
+      root: '.ink-btn',
+      own: (el) => el.querySelector(`:scope > svg > path[d="${TRASH_PATH}"]`) !== null,
+      // Content that found the button empty was put in front of the glyph.
+      settle: () => {
+        if (this._glyph && button.firstChild !== this._glyph) button.prepend(this._glyph);
+      },
+    });
     this._syncGlyph(variant);
     this._syncSubmission();
     button.addEventListener('click', (e) => {
@@ -154,8 +163,7 @@ export class EButton extends EpaperElement {
     if (!this._btn) return;
     if (variant === 'destructive' && !this._glyph) {
       const glyph = document.createElement('span');
-      glyph.innerHTML =
-        '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 4h10M5 4V2.5h4V4M3.5 4l.7 8.5h5.6l.7-8.5M6 6.5v4M8 6.5v4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="square"/></svg>';
+      glyph.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="${TRASH_PATH}" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="square"/></svg>`;
       this._btn.insertBefore(glyph, this._btn.firstChild);
       this._glyph = glyph;
     } else if (variant !== 'destructive' && this._glyph) {

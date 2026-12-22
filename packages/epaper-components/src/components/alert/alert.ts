@@ -1,5 +1,6 @@
 import {
   addCleanup,
+  adoptContent,
   boolAttr,
   define,
   EpaperElement,
@@ -116,10 +117,6 @@ export class EAlert extends EpaperElement {
   }
 
   private _build(): void {
-    const action = this.querySelector<HTMLElement>(':scope > [slot="action"]');
-    if (action) action.remove();
-    const body = [...this.childNodes];
-
     const variant = this._variant();
     const heading = this.getAttribute('heading') ?? '';
 
@@ -140,17 +137,25 @@ export class EAlert extends EpaperElement {
     this._bodyEl = root.querySelector('.ink-alert__body');
     this._closeBtn = root.querySelector('.ink-alert__close');
 
-    for (const node of body) this._bodyEl!.appendChild(node);
-
     const actionWrap = root.querySelector<HTMLElement>('.ink-alert__action')!;
-    if (action) actionWrap.appendChild(action);
-    else actionWrap.hidden = true;
+    const syncAction = (): void => {
+      actionWrap.hidden = !actionWrap.hasChildNodes();
+    };
+    adoptContent(this, () => root, {
+      root: '.ink-alert',
+      slots: ['.ink-alert__content > .ink-alert__body', '.ink-alert__action'],
+      place: (node) =>
+        (node as Element).slot === 'action' && !actionWrap.hasChildNodes()
+          ? actionWrap
+          : this._bodyEl,
+      settle: syncAction,
+    });
+    syncAction();
 
     if (this._headingEl) this._headingEl.hidden = heading === '';
     if (this._iconEl) this._iconEl.hidden = boolAttr(this, 'no-icon');
     if (this._closeBtn) this._closeBtn.hidden = !boolAttr(this, 'closable');
 
-    this.replaceChildren(root);
     this._root = root;
   }
 
