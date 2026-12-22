@@ -528,9 +528,8 @@ describe('XSS prevention — sweep over the string table', () => {
       for (const { tag, parents } of SWEEP_TARGETS) {
         for (const parent of parents) {
           const inner = `<${tag}></${tag}>`;
-          const root = mount(
-            `<div lang="${LOCALE}">${parent ? `<${parent}>${inner}${inner}</${parent}>` : inner}</div>`,
-          );
+          const content = parent ? `<${parent}>${inner}${inner}</${parent}>` : inner;
+          const root = mount(`<div lang="${LOCALE}">${content}</div>`);
           await settle(0);
           for (const hit of injections(root)) failures.push(`${tag} → ${hit}`);
           root.remove();
