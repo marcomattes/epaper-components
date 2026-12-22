@@ -30,7 +30,8 @@ Walk every changed `.ts` file in `packages/epaper-components/src/components/` ag
    must go through `esc()` (or the `html` tagged template in `core/dom.ts`,
    which escapes automatically). Flag any `${...}` inside an `innerHTML`
    string literal that isn't wrapped in `esc()`, and any raw string
-   concatenation building markup from attribute/property values.
+   concatenation building markup from attribute/property values. A URL written
+   to `href` must pass `safeUrl()`.
 2. **No `attachShadow`** — grep the diff for `attachShadow`. Any hit is an
    automatic fail; this library is light-DOM only.
 3. **No animation** — reject any `transition`, `animation`, `@keyframes`,
@@ -124,6 +125,8 @@ the following are present in the same PR — a component that only has the
 - [ ] Covered by one of the existing suites in `packages/epaper-components/src/components/__tests__/`
       (don't create a new suite file — extend an existing one)
 - [ ] Sub-path entry added to `packages/epaper-components/package.json` `exports`, alphabetically
+- [ ] Component README regenerated (`npm run build && npm run docs:components`)
+- [ ] Entry in `COMPONENTS` in `apps/site/src/data.ts`
 - [ ] A visual baseline exists for the new story. `screenshots.test.ts`
       compares every story against a committed PNG, so a new one without a
       baseline fails CI. It has to come from the **Update visual baselines**

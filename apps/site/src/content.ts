@@ -20,7 +20,9 @@
 import { esc } from '../../../packages/epaper-components/src/core/dom';
 import { iconSvg } from '../../../packages/epaper-components/src/core/icons';
 import {
+  BUNDLE_SIZE,
   CALENDAR_EVENTS,
+  COMPONENT_COUNT,
   COMPONENTS,
   CATEGORIES,
   DASH_READINGS,
@@ -106,10 +108,9 @@ function coverMain(opts: ContentOptions): string {
 
           <div></div>
 
-          <!-- Both figures are resolved at build time: the component count
-               from data.ts, the star count from the GitHub API (falling back
-               to the committed number in scripts/github-stars.mjs). Neither
-               is maintained by hand. -->
+          <!-- The component count and the bundle size come from data.ts, the
+               star count from the GitHub API at build time (falling back to
+               the committed number in scripts/github-stars.mjs). -->
           <div class="site-cover__stats" role="group" aria-label="Library at a glance">
             <div>
               <div class="site-cover__stat-label">Components</div>
@@ -119,7 +120,7 @@ function coverMain(opts: ContentOptions): string {
             </div>
             <div>
               <div class="site-cover__stat-label">Bundle (brotli)</div>
-              <div class="site-cover__stat-value">58 KB</div>
+              <div class="site-cover__stat-value">${esc(BUNDLE_SIZE)}</div>
             </div>
             <div>
               <div class="site-cover__stat-label">GitHub stars</div>
@@ -240,7 +241,7 @@ function coverFoldHtml(): string {
 
           <section class="site-home__block" aria-labelledby="home-components">
             <h2 class="ink-title ink-title--3" id="home-components">
-              ${esc(String(COMPONENTS.length))} components, one custom element each
+              ${esc(String(COMPONENT_COUNT))} components, each its own import
             </h2>
             <p class="site-lede">
               Buttons, inputs, pickers, tables, calendars and layout primitives — each a standalone

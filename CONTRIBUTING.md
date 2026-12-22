@@ -13,7 +13,7 @@ npm run dev          # local Vite demo at http://localhost:8085
 npm run storybook    # Storybook at http://localhost:6006
 npm test             # Vitest browser-mode interaction tests
 npm run type-check   # tsc --noEmit, must be clean
-npm run lint         # ESLint, must be clean
+npm run lint:check   # ESLint + Stylelint, zero warnings
 npm run build        # Build dist/, CEM, web-types, vscode-data
 ```
 
@@ -33,8 +33,7 @@ packages/epaper-components/   the library
     styles/      # tokens.css, base.css, components.css. Public CSS surface.
     stories/     # Storybook documentation. Not shipped.
     demo/        # Demo HTML wiring. Not shipped.
-  scripts/
-    gen-tag-map.mjs    # Emits dist/elements.d.ts (HTMLElementTagNameMap).
+  scripts/       # Build steps and generators (CSS, declarations, tag map, READMEs).
 apps/site/                     the docs/marketing site (epaper-components.dev)
 apps/storybook/                 the Storybook runner (config only — stories live
                                  in packages/epaper-components/src/stories)
@@ -101,9 +100,10 @@ define('e-foo', EFoo);
    the element first shipped in and belongs on every exported class, including
    the compound carriers a parent registers alongside itself.
 2. **Use `esc()`** from `core/dom.ts` for every interpolated user value.
-   Skipping it is an XSS vector.
-3. **Form controls** must extend `BaseFormControl` and call
-   `internals.setFormValue(...)` on every change.
+   Skipping it is an XSS vector. ESLint flags unescaped interpolation into
+   `innerHTML`; add a case to `security.test.ts` for a new component.
+3. **Form controls** must extend `BaseFormControl`, implement `serialize()` and
+   `parse()`, and call `internals.setFormValue(...)` on every change.
 4. **Global listeners** (`document`/`window`) must be registered with
    `onGlobal(this, ...)` and torn down via `runCleanups(this)` in
    `disconnectedCallback`.
@@ -114,6 +114,11 @@ define('e-foo', EFoo);
 7. **Add a Storybook story** under `src/stories/<group>/`. Stories are also
    the a11y test bed.
 
+`.agents/new-component.md` walks through every file a new component touches,
+including the `exports` entry, which is added by hand. After changing JSDoc, run
+`npm run build && npm run docs:components` and commit the regenerated component
+READMEs; CI fails when they are out of date.
+
 ### Public API stability
 
 Once a component has shipped a story and a test, its attributes, events,
@@ -122,8 +127,25 @@ require a major version bump.
 
 ## Tests
 
-Vitest runs in browser mode (Playwright). Add a `*.test.ts` next to the
-component or under `src/components/__tests__/` covering at minimum:
+Vitest runs in browser mode and needs the Chromium build that belongs to the
+pinned Playwright version:
+
+```sh
+npx playwright install chromium
+```
+
+The devcontainer already contains it. To use another binary, set its path in the
+`PLAYWRIGHT_EXECUTABLE_PATH` environment variable.
+
+`screenshots.test.ts` compares pixels, so its baselines only match the Playwright
+container that CI uses. With any other Chromium build these tests fail locally;
+skip them and do not commit locally rendered PNGs. When a change alters a
+component's appearance or adds a story, push the branch and run the **Update
+visual baselines** workflow on it (Actions tab). It commits the new PNGs to the
+branch.
+
+Add cases to the suite in `src/components/__tests__/` that fits the concern; do
+not create a new suite file per component. Cover at minimum:
 
 - Rendering with default attributes.
 - Attribute reactivity via `attributeChangedCallback`.
@@ -157,9 +179,8 @@ with no DOM, which is the one thing the browser projects cannot show.
 
 The thresholds in `vitest.config.ts` are a **regression floor, not a target**.
 They sit just below the measured numbers — 99% lines, 100% functions, 98%
-statements, 92% branches — so that a drop fails the run. The margin is thin by
-design and thin in practice: a handful of untested statements is enough to turn
-CI red, which is the point. The ratchet on top of it is Sonar's quality gate on
+statements, 92% branches — so that a drop fails the run. The margin is below one
+point, so a handful of untested statements turns CI red. The ratchet on top of it is Sonar's quality gate on
 _new_ code, which holds every line a pull request touches to a high bar.
 
 Two settings have to move together. `coverage.include` in `vitest.config.ts`
@@ -231,9 +252,10 @@ is created afterwards, on the merged commit:
 1. Move the `[Unreleased]` entries in `CHANGELOG.md` into a
    `## [x.y.z] — YYYY-MM-DD` section. Those lines become the GitHub Release
    notes verbatim; without a matching section the notes fall back to a link.
-2. On a release branch, run `npm run bump-version -- patch|minor|major`. It
-   bumps `package.json`, builds, and commits. Off `main` it deliberately does
-   not tag, and prints the remaining steps.
+   Commit this on a release branch.
+2. On the same branch, run `npm run bump-version -- patch|minor|major`. It bumps
+   the version, builds, commits `package.json` and `package-lock.json`, and
+   prints the remaining steps. It refuses to run on `main`.
 3. Open the pull request and merge it **with a merge commit**. A squash or
    rebase merge rewrites the bump commit, which would leave the tag pointing
    at an object that never reaches `main`.
@@ -250,6 +272,12 @@ The tag run is staged: it first refuses any tag whose name is not
 and finally installs the published version from the registry to smoke-test it
 and redeploys the site from the tagged source. A tag with a prerelease part
 (`v1.1.0-rc.1`) is published under `next` rather than `latest`.
+
+The tag run also publishes the version to GitHub Packages, in a separate job.
+That registry is the default in `publishConfig.registry`; the npm jobs pass
+`--registry https://registry.npmjs.org/` explicitly. Installing from GitHub
+Packages requires a token even for public packages, so npm is the documented
+source.
 
 If the smoke test fails, the package is already on npm — it verifies the
 published artifact rather than gating it. Fix forward with a patch release

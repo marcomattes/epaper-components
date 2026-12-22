@@ -17,8 +17,8 @@ For every Storybook entry tagged `test`, the runner:
    it was upgraded from `HTMLElement`;
 5. retries one failed load once and captures a screenshot if it still fails;
 6. verifies after the suite that every tag registered by
-   `src/components/*.ts` appeared in at least one story, except those listed in
-   `CONSUMED_BY_PARENT` in `scripts/browserstack-test.mjs` — child elements like
+   `src/components/*/*.ts` appeared in at least one story, except those listed in
+   `CONSUMED_BY_PARENT` in `apps/storybook/scripts/browserstack-test.mjs` — child elements like
    `<e-menu-item>` that their parent reads as a data source and replaces with its
    own markup, so they never reach the rendered DOM. That list is itself checked:
    an entry that is no longer a registered element aborts the run, so a rename
@@ -49,16 +49,12 @@ Two files own the remote matrix, and both are read at runtime:
 
 - `.github/workflows/browserstack.yml` — the `matrix.platform` keys and the
   build/project metadata passed to the BrowserStack Actions;
-- `scripts/browserstack-test.mjs` — the capabilities and Playwright context each
+- `apps/storybook/scripts/browserstack-test.mjs` — the capabilities and Playwright context each
   key resolves to.
 
-The root `browserstack.yml` is the `browserstack-node-sdk` config. The runner
-connects to BrowserStack's Playwright CDP endpoint directly and assembles its own
-capabilities, so **that file is not read by CI or by `npm run test:browserstack`**.
-It exists so an SDK-driven local invocation lands on the same platforms, and it
-mirrors the two files above — update those first, then reflect the change there.
-`mobile-webkit` has no entry in it: Playwright device emulation is a browser
-context option, not a BrowserStack platform.
+The runner connects to BrowserStack's Playwright CDP endpoint directly and
+assembles its own capabilities. It does not use the BrowserStack Node SDK, and no
+`browserstack.yml` is read.
 
 ## GitHub setup
 
@@ -69,9 +65,8 @@ Create these repository Actions secrets:
 
 `.github/workflows/ci.yml` calls `.github/workflows/browserstack.yml` after the
 local quality, test, and build stages for every pull request and every push to
-`main` — except when the change only touches the marketing site (`src/site/`,
-`vite.site.config.ts`, its build scripts; see the `changes` job in `ci.yml`),
-which the component matrix can't exercise anyway and so is skipped. Fork pull
+`main` — except when the change only touches the marketing site (`apps/site/`; see
+the `changes` job in `ci.yml`), which the component matrix can't exercise anyway and so is skipped. Fork pull
 requests do not receive repository secrets, so the workflow reports a notice
 and skips the remote matrix for those runs. It never uses `pull_request_target`
 and therefore never exposes BrowserStack credentials to untrusted fork code.

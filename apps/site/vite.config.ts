@@ -9,11 +9,12 @@
 // scripts/build-site-routes.mjs. Page markup comes from src/content.ts
 // and the <head> from src/seo.ts, both of which run here in Node.
 import { defineConfig, type Plugin } from 'vite';
-import { createReadStream, readFileSync, writeFileSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { formatStars, resolveStars } from './scripts/github-stars.mjs';
 import { applyRouteBlocks } from './scripts/site-template.mjs';
 import { copyShots, readShots, SHOTS_SRC } from './scripts/site-shots.mjs';
+import { COMPONENTS } from './src/data';
 import { mainHtml, navHtml, pagenavHtml, type ContentOptions } from './src/content';
 import {
   headHtml,
@@ -40,6 +41,23 @@ const pkg = JSON.parse(
 ) as {
   version: string;
 };
+
+/**
+ * Fails the build when a library component has no entry in the site inventory.
+ * The component count in every heading and description is derived from that
+ * list, so a missing entry is also a wrong number.
+ */
+function assertInventory(): void {
+  const dir = resolve(__dirname, '../../packages/epaper-components/src/components');
+  const listed = new Set(COMPONENTS.map((c) => c.tag));
+  const missing = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('__'))
+    .map((entry) => `e-${entry.name}`)
+    .filter((tag) => !listed.has(tag));
+  if (missing.length > 0) {
+    throw new Error(`site: missing from COMPONENTS in src/data.ts: ${missing.join(', ')}`);
+  }
+}
 
 interface RouteBlocks {
   head: string;
@@ -160,6 +178,8 @@ function sitePagesPlugin(opts: ContentOptions): Plugin {
 }
 
 export default defineConfig(async () => {
+  assertInventory();
+
   // One network call per build (and per dev-server start). Never fatal:
   // resolveStars() falls back to a committed count when GitHub is
   // unreachable or rate-limits the runner.

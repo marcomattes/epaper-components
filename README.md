@@ -85,9 +85,9 @@ The hatch patterns are defined once in
 so a disabled control reads as disabled at any refresh depth:
 
 ```css
---ink-hatch-disabled: repeating-linear-gradient(45deg, #000 0 1px, transparent 1px 4px);
---ink-hatch-error: repeating-linear-gradient(45deg, #000 0 1px, transparent 1px 5px);
---ink-hatch-cover: repeating-linear-gradient(45deg, #fff 0 2px, #000 2px 6px);
+--ink-hatch-disabled: repeating-linear-gradient(45deg, var(--ink-fg) 0 1px, transparent 1px 4px);
+--ink-hatch-error: repeating-linear-gradient(45deg, var(--ink-fg) 0 1px, transparent 1px 5px);
+--ink-hatch-cover: repeating-linear-gradient(45deg, var(--ink-bg) 0 2px, var(--ink-fg) 2px 6px);
 ```
 
 Selection inverts the two ink colors (`background: var(--ink-fg); color: var(--ink-bg)`)
@@ -117,13 +117,10 @@ The practical effect is that an `attributeChangedCallback` routed through
 which is a common pattern in reactive renderers and would otherwise cause a
 refresh per render pass.
 
-Not every update goes through the patch helpers, though. Components whose
-content is structural rather than a single value — `<e-table>` rebuilding its
-rows, `<e-calendar>` rebuilding its grid, `<e-select>` rebuilding its option
-list — call an internal `_build()` that replaces the whole subtree on a
-relevant data change, the same tradeoff a bare `innerHTML` re-render would
-make. That subtree is still bounded to the one component rather than the
-page, but it is a full-subtree refresh, not a surgical patch.
+Data-driven components work the same way: `<e-table>` and `<e-calendar>` patch
+the cells that changed when new data arrives, and `<e-select>` syncs its option
+rows. A structural change still rebuilds the component's own subtree, for example
+another set of `columns` on `<e-table>` or a new `orientation` on `<e-steps>`.
 
 ### Light DOM
 
@@ -143,20 +140,21 @@ expects:
 
 ### Form-associated controls
 
-Thirteen interactive components extend `BaseFormControl`
+Eighteen components extend `BaseFormControl`
 ([src/core/base-form-control.ts](packages/epaper-components/src/core/base-form-control.ts)), which sets
 `static formAssociated = true` and wires `ElementInternals` so that the control
 participates in `FormData`, `form.reset()` and constraint validation without
 additional JavaScript:
 
-> `<e-input>`, `<e-textarea>`, `<e-checkbox>`, `<e-checkbox-group>`,
-> `<e-radio-group>`, `<e-toggle>`, `<e-select>`, `<e-cascader>`,
-> `<e-tree-select>`, `<e-input-number>`, `<e-date-picker>`, `<e-time-picker>`,
-> `<e-upload>`.
+> `<e-input>`, `<e-textarea>`, `<e-input-number>`, `<e-pin-input>`,
+> `<e-keypad>`, `<e-slider>`, `<e-rating>`, `<e-checkbox>`,
+> `<e-checkbox-group>`, `<e-radio-group>`, `<e-toggle>`, `<e-select>`,
+> `<e-cascader>`, `<e-tree-select>`, `<e-date-picker>`, `<e-time-picker>`,
+> `<e-signature>`, `<e-upload>`.
 
-`<e-button>` is form-associated separately so that it can submit or reset its
-parent form natively. Together this allows a form to be built and submitted from
-plain HTML, which matters for kiosk deployments that ship no application
+`<e-button>` renders a native `<button>`, so `type="submit"` and `type="reset"`
+act on the surrounding form and Enter in a field submits it. Together this allows
+a form to be built and submitted from plain HTML, which matters for kiosk deployments that ship no application
 framework.
 
 ### Stroke weights and icon geometry
@@ -173,7 +171,7 @@ refresh. The token layer sets minimum weights accordingly:
 --ink-focus-width: 3px; /* focus ring */
 ```
 
-The 65 icons in [src/core/icons.ts](packages/epaper-components/src/core/icons.ts) are rendered as stroked
+The 66 icons in [src/core/icons.ts](packages/epaper-components/src/core/icons.ts) are rendered as stroked
 paths with `stroke-width="2" fill="none" stroke-linecap="square" stroke-linejoin="miter"`.
 Filled shapes are avoided below 32px because they dither visibly on Kaleido
 panels, and square caps avoid the rounded endpoint artifacts that remain
@@ -281,7 +279,7 @@ a single prefix mapping does not work here because the barrel resolves to
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- Combined and minified: tokens + base + components, ~7 KB gzip. -->
+    <!-- Combined and minified: tokens + base + components, about 14 KB gzip. -->
     <link
       rel="stylesheet"
       href="node_modules/@marcomattes/epaper-components/dist/styles/epaper.min.css"
@@ -325,6 +323,19 @@ Importing the barrel registers every component at once:
 ```ts
 import '@marcomattes/epaper-components';
 ```
+
+This also applies to named imports. Every module registers its element as a side
+effect, so `import { EButton } from '@marcomattes/epaper-components'` bundles the
+whole library. Import from the subpath, or use `import type` for types.
+
+### CommonJS and Jest
+
+The package is ESM only, and its `exports` map declares no condition for
+`require()`. Node reports that as `ERR_PACKAGE_PATH_NOT_EXPORTED: Package subpath
+'./button' is not defined by "exports"`, which reads as if the path were wrong.
+From CommonJS use a dynamic `import()`. Jest in its default CommonJS mode fails
+the same way; run it with
+[native ESM](https://jestjs.io/docs/ecmascript-modules).
 
 ## Stylesheets
 
@@ -386,16 +397,16 @@ content back:
 </noscript>
 ```
 
-Sizes as of the current 2.0.0 build:
+Sizes of the minified files:
 
 | File                         |     raw |    gzip |
 | ---------------------------- | ------: | ------: |
-| `tokens.min.css`             |  1.8 KB |  0.7 KB |
-| `base.min.css`               |  1.5 KB |  0.6 KB |
-| `components.min.css`         | 79.0 KB | 11.4 KB |
-| `epaper.min.css`             | 82.2 KB | 12.2 KB |
-| `mono-high-contrast.min.css` |  0.8 KB |  0.3 KB |
-| `kaleido.min.css`            |  0.4 KB |  0.3 KB |
+| `tokens.min.css`             |  2.0 KB |  0.7 KB |
+| `base.min.css`               |  1.8 KB |  0.7 KB |
+| `components.min.css`         | 95.0 KB | 13.4 KB |
+| `epaper.min.css`             | 98.7 KB | 14.3 KB |
+| `mono-high-contrast.min.css` |  1.0 KB |  0.4 KB |
+| `kaleido.min.css`            |  1.0 KB |  0.4 KB |
 
 ## Subpath imports and bundle size
 
@@ -403,7 +414,7 @@ Every one of the 83 component modules is shipped as a separate ES module under
 `@marcomattes/epaper-components/<tag>`, and the barrel entry registers all 108
 of the elements they define. The `sideEffects` allowlist in `package.json`
 covers the component modules and the public CSS files, so importing a single
-subpath pulls in that component plus its shared core chunks and nothing else,
+subpath pulls in that component, the components it renders and the shared core,
 in Vite, Rollup, esbuild and webpack 5.
 
 Compound elements that a parent component registers alongside itself — such as
@@ -419,24 +430,26 @@ entries, 22 CSS/source-map entries and the Custom Elements Manifest.
 | Type imports only  | `import type { EButton } from '@marcomattes/epaper-components';` |
 | Whole library      | `import '@marcomattes/epaper-components';`                       |
 
-Bundling the full library through esbuild currently produces 63.7 KB brotli;
-`npm run size` enforces a 66 KB brotli budget on the barrel and separate budgets
-on `<e-button>` (6 KB, currently 1.7 KB) and `<e-input>` (8 KB, currently
-4.92 KB). The per-component budgets are the ones that matter day to day: they
-are what catches a shared core module quietly acquiring a dependency that then
-ships with every component importing it. The CSS files are declared as having side effects, since they apply
-globally, and are never tree-shaken.
+Bundling the full library through esbuild produces 67.7 KB brotli, `<e-button>`
+alone 2.9 KB and `<e-input>` alone 6.2 KB. `npm run size` enforces a budget on each
+of the three in CI. The CSS files are declared as having side effects, since they
+apply globally, and are never tree-shaken.
 
 ## Forms
 
-Every interactive control is a [form-associated custom
-element](https://web.dev/articles/more-capable-form-controls). Giving a control
-a `name` attribute is enough for it to participate in submission, `FormData`
-and `form.reset()`. Built-in constraint validation is shared by all 18
-`BaseFormControl` subclasses: `required` reports `valueMissing` for empty text,
-selection and file controls (and for unchecked checkbox/toggle controls), while
-the text and number controls also mirror their native input constraints through
-`ElementInternals.setValidity()`. `form.reset()` restores every control's
+The 18 `BaseFormControl` subclasses listed
+[above](#form-associated-controls) are [form-associated custom
+elements](https://web.dev/articles/more-capable-form-controls). Giving one a
+`name` attribute is enough for it to participate in submission, `FormData` and
+`form.reset()`. Other interactive components such as `<e-segmented>`, `<e-chip>`
+and `<e-tabs>` fire `e-change` but submit nothing.
+
+`required` reports `valueMissing` for empty text, selection and file controls and
+for unchecked checkbox and toggle controls. The text and number controls also
+mirror their native input constraints through `ElementInternals.setValidity()`.
+`<e-time-picker>` is never empty: without a `value` it starts at `00:00`, submits
+that, and satisfies `required`. Where "no time chosen" has to be distinguishable,
+use `<e-input type="time">`. `form.reset()` restores every control's
 `default-value` attribute (or `default-checked` for
 `<e-checkbox>`/`<e-toggle>`/`<e-radio>`), not its initial `value`.
 
@@ -477,14 +490,18 @@ the text and number controls also mirror their native input constraints through
 </script>
 ```
 
-Form controls also expose the standard `value`, `validity`, `validationMessage`,
-`willValidate`, `checkValidity()` and `reportValidity()` members through
-[`ElementInternals`](https://developer.mozilla.org/docs/Web/API/ElementInternals).
+Form controls also expose the standard `name`, `value`, `disabled`, `required`,
+`readOnly`, `form`, `labels`, `validity`, `validationMessage`, `willValidate`,
+`checkValidity()` and `reportValidity()` members, and `focus()` moves focus to the
+inner control.
 
 ## Events
 
 Components communicate through `CustomEvent`s with an `e-` prefix, all of them
-bubbling, and a typed `detail` payload. The default is an `e-change` event
+bubbling, and a typed `detail` payload. Because the names are shared, a listener
+on a container also receives the events of the components nested inside it: an
+`e-close` listener on `<e-dialog>` also hears an `<e-tag>` being dismissed in the
+dialog's content. Check `event.target` before acting on one. The default is an `e-change` event
 carrying `{ value: T }`; the following contracts differ from that default and
 are stable API. There are 16 distinct event names in total:
 
@@ -497,12 +514,13 @@ are stable API. There are 16 distinct event names in total:
 | `e-change`       | `{ value: number, band: 'low' \| 'normal' \| 'high' }`  | `e-meter`, when the clamped value crosses into another threshold band                                                                    |
 | `e-change`       | `{ checked: boolean }`                                  | `e-checkbox`, `e-toggle`                                                                                                                 |
 | `e-change`       | `{ files: File[] }`                                     | `e-upload`                                                                                                                               |
-| `e-input`        | `{ value: string }`                                     | `e-input`, `e-textarea`, `e-pin-input`, `e-slider`, before the committed `e-change`                                                      |
+| `e-input`        | `{ value: string }`                                     | `e-input`, `e-textarea`, `e-pin-input`, before the committed `e-change`                                                                  |
+| `e-input`        | `{ value: number }`                                     | `e-slider`, while dragging                                                                                                               |
 | `e-click`        | `{ originalEvent: MouseEvent }`                         | `e-button`                                                                                                                               |
 | `e-click`        | `{ value: number }`                                     | `e-back-top`; `value` is the scroll position when the button was pressed                                                                 |
 | `e-select`       | `{ index: number }`                                     | `e-dropdown`                                                                                                                             |
 | `e-select`       | `{ index: number, value: string }`                      | `e-float-button`, when a group action is activated                                                                                       |
-| `e-select`       | `{ value: string }`                                     | `e-tree`, `e-select`, on row or option activation                                                                                        |
+| `e-select`       | `{ value: string }`                                     | `e-tree`, on row activation                                                                                                              |
 | `e-select`       | `{ value: number[] }`                                   | `e-table`, when the row selection changes                                                                                                |
 | `e-open`         | `{ value: true }`                                       | `e-dialog`, `e-popover`                                                                                                                  |
 | `e-close`        | `{ value: string }`                                     | `e-tag`, `e-alert`, when the dismiss control is activated                                                                                |
@@ -516,7 +534,7 @@ are stable API. There are 16 distinct event names in total:
 | `e-sort`         | `{ key: string, direction: 'asc' \| 'desc' \| 'none' }` | `e-table`, on a header sort click (the component never reorders rows itself)                                                             |
 | `e-submit`       | `{ form: HTMLFormElement }`                             | `e-form` (the native submit is `preventDefault`-ed)                                                                                      |
 | `e-invalid`      | `{ controls: HTMLElement[], form: HTMLFormElement }`    | `e-form`, once per blocked submission, listing the controls that failed constraint validation                                            |
-| `e-error`        | `{ error: Error, source: string }`                      | `e-cascader`, `e-tree`, `e-tree-select`, `e-calendar`, `e-agenda`, `e-form` on malformed JSON attributes                                 |
+| `e-error`        | `{ error: Error, source: string }`                      | `e-table`, `e-cascader`, `e-tree`, `e-tree-select`, `e-calendar`, `e-agenda`, `e-form` on malformed JSON attributes                      |
 | `e-error`        | `{ value: string }`                                     | `e-image`, `e-card-image`, when a source fails to load; `value` is the URL                                                               |
 | `e-month-change` | `{ year: number, month: number }`                       | `e-calendar`, when the displayed month moves. `month` is zero-based, like `Date#getMonth`                                                |
 
@@ -596,7 +614,8 @@ the library.
 ## TypeScript and IDE integration
 
 - **TypeScript:** importing the package augments `HTMLElementTagNameMap`, so
-  `document.querySelector('e-button')` is typed as `EButton`.
+  `document.querySelector('e-button')` is typed as `EButton`. The declarations
+  resolve under `moduleResolution` `bundler`, `node16` and `nodenext`.
 - **VS Code:** `dist/vscode.html-custom-data.json` provides tag and attribute
   completion in plain HTML. The package's `contributes.html.customData` entry
   is the manifest field VS Code _extensions_ use — npm does not install it as
@@ -616,37 +635,59 @@ the library.
 
 ## Browser support
 
-The library targets current evergreen browsers (Chrome, Edge, Safari and Firefox,
-last two versions). Form-associated custom elements require Safari 16.4+,
-Chrome 77+ or Firefox 98+. No polyfill is bundled.
+| Browser      | Minimum | Limited by                                              |
+| ------------ | ------- | ------------------------------------------------------- |
+| Chrome, Edge | 94      | Class static blocks in the published modules            |
+| Firefox      | 98      | `ElementInternals` and `<dialog>`                       |
+| Safari       | 16.4    | Form-associated custom elements and class static blocks |
+
+An older browser fails to parse the modules, so nothing registers and a polyfill
+does not help. E-paper devices often ship an old WebView; check its version
+first. `<e-status-board>` and `<e-diff>` use a container query for their
+single-column layout, which needs Chrome 105 or Firefox 110; below that they keep
+the wide layout.
 
 ## Framework integration
 
-The components are plain custom elements, so any framework that renders HTML can
-use them. The examples below are per-framework conventions; nothing in the
-library is framework-aware.
-
-The one detail worth knowing in advance concerns events. Custom events with
-hyphenated names are not covered by the event systems of React or Vue's JSX
-transform, so in those environments listeners are attached imperatively. Vue
-templates, Angular templates and Svelte have syntax for it.
+The components are plain custom elements, so every framework can render them. They
+are not framework-aware, though. Most of them build their own DOM inside the
+element, and a framework that keeps updating the children it rendered there can
+break. Read [Known limitations with frameworks](#known-limitations-with-frameworks)
+before putting dynamic children into a component.
 
 ### Server-side rendering
 
-The library imports cleanly on a server. Every entry point — the barrel and each
-subpath — can be imported from a Next.js, Nuxt, Astro or SvelteKit render
-without a DOM: the element classes are constructed, registration is skipped
-because there is no `customElements` registry, and the components upgrade when
-the module is evaluated again in the browser. Nothing in the library reads
-`document` or `window` while a module is loading. So the plain top-level import
-in the examples below is safe, and needs no `typeof window` guard or dynamic
-import.
+Every entry point — the barrel and each subpath — can be imported without a DOM,
+for example during a Next.js, Nuxt, Astro or SvelteKit render. Registration is
+skipped because there is no `customElements` registry, and no `typeof window`
+guard is needed to keep the server from throwing.
 
-What server rendering does _not_ do here is produce markup. The components are
-light-DOM only and build their subtree in `connectedCallback`, which runs in a
-browser and nowhere else, so the server emits the custom element tag with the
-authored children inside it and nothing more. Two consequences worth designing
-around:
+On the client the order matters. **Hydrate first, then load the library.** With a
+top-level import the elements upgrade before the framework hydrates. It then finds
+the rendered DOM where it expects the authored children, and React reports
+"Hydration failed", discards the server markup and renders the tree again. Load
+the library from an effect at the root of the application, which runs after
+hydration:
+
+```tsx
+'use client';
+import { useEffect } from 'react';
+
+export function RegisterEpaper() {
+  useEffect(() => {
+    void import('@marcomattes/epaper-components');
+  }, []);
+  return null;
+}
+```
+
+The top-level imports in the framework examples below are for client-rendered
+pages.
+
+Server rendering does not produce the components' own markup. They build their
+subtree in `connectedCallback`, which runs only in a browser, so the server emits
+the custom element tag with the authored children inside it. This has two
+consequences:
 
 - **The first paint is the pre-upgrade one.** `base.css` hides not-yet-registered
   elements (`.ink-page :not(:defined)`) so a page repaints once instead of
@@ -659,41 +700,72 @@ around:
   renders again around it and you get the markup twice over. Ship the authored
   form (`<e-button>Save</e-button>`), not the upgraded one.
 
-Hydration in the framework sense — server markup that the client adopts in place
-— would need Declarative Shadow DOM, which this library deliberately does not
-use. It is not on the roadmap.
-
 ### React
 
-React 19 supports custom elements in the sense that it sets primitive props as
-attributes and non-primitive props as properties. It does not register listeners
-for custom events, and there is no `on-<event>` prop convention, so a prop like
-`on-e-change` would be assigned as a property of that name and never fire.
-`onSubmit` is a React synthetic event bound to the native `submit` event and
-will not observe `e-submit` either. Attach `e-*` listeners through a ref, in
-React 19 as well as in earlier versions:
+React 19 attaches a listener for any function prop that starts with `on` and uses
+the rest of the name verbatim as the event name. For `e-change` the prop is
+therefore `one-change`. `onE-change` listens for an event called `E-change` and
+never fires, and `onSubmit` observes the native `submit`, not `e-submit`.
 
 ```tsx
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
+import '@marcomattes/epaper-components/button';
 import '@marcomattes/epaper-components/input';
 
 export function EmailField() {
-  const ref = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const onChange = (e: Event) => console.log((e as CustomEvent<{ value: string }>).detail.value);
-    el.addEventListener('e-change', onChange);
-    return () => el.removeEventListener('e-change', onChange);
-  }, []);
-
-  return <e-input ref={ref} name="email" type="email" required />;
+  const [email, setEmail] = useState('');
+  return (
+    <>
+      <e-input
+        name="email"
+        type="email"
+        label="E-mail"
+        required
+        one-change={(e) => setEmail(e.detail.value)}
+      />
+      <e-button variant="primary" disabled={email === ''}>
+        Save
+      </e-button>
+    </>
+  );
 }
 ```
 
-Attributes, on the other hand, work as written: `name`, `type` and `required`
-above are passed through to the element.
+React 18 does not do this. Attach the listener through a ref there:
+
+```tsx
+const ref = useRef<EInput>(null);
+
+useEffect(() => {
+  const el = ref.current;
+  if (!el) return;
+  const onChange = (e: Event) => setEmail((e as CustomEvent<{ value: string }>).detail.value);
+  el.addEventListener('e-change', onChange);
+  return () => el.removeEventListener('e-change', onChange);
+}, []);
+```
+
+React 19 sets a prop as a property if the element has one of that name, and as an
+attribute otherwise. An object or array without a matching property ends up as
+`"[object Object]"`, so it matters which properties exist:
+
+| Element                                     | Settable properties                                 |
+| ------------------------------------------- | --------------------------------------------------- |
+| The 18 form controls                        | `name`, `value`, `disabled`, `required`, `readOnly` |
+| `<e-checkbox>`, `<e-toggle>`                | additionally `checked`                              |
+| `<e-cascader>`, `<e-tree-select>`           | additionally `data`, and `options` as an alias      |
+| `<e-table>`                                 | `data`, `columns`                                   |
+| `<e-tree>`                                  | `data`, `value`                                     |
+| `<e-calendar>`, `<e-agenda>`                | `events`                                            |
+| `<e-tabs>`, `<e-collapse>`, `<e-segmented>` | `value`                                             |
+| `<e-button>`                                | `type`, `disabled`                                  |
+
+Everything else is an attribute. Pass JSON attributes without a property, such as
+`data` on `<e-status-board>`, as `JSON.stringify(...)`. React reserves `key` and
+does not forward it, so identify an `<e-tab>` or `<e-collapse-panel>` with `value`
+in JSX.
+
+TypeScript needs the [JSX types](#typescript-jsx-augmentation) below.
 
 ### Vue 3
 
@@ -773,25 +845,89 @@ express a hyphenated event name such as `e-change`:
 
 The shipped `dist/elements.d.ts` augments `HTMLElementTagNameMap`, which covers
 `document.createElement` and `document.querySelector`. JSX typing is
-framework-specific and belongs in the consuming project:
+framework-specific and belongs in the consuming project. Declare the attributes
+and events you use next to React's own HTML attributes; without them `name`,
+`type` or `variant` are type errors. For React 19:
 
 ```ts
 // src/types/epaper-jsx.d.ts
-import type { EButton, EInput } from '@marcomattes/epaper-components';
+import type { DetailedHTMLProps, HTMLAttributes } from 'react';
+import type { EButton, EInput, EChangeDetail } from '@marcomattes/epaper-components';
+
+type EpaperProps<E extends HTMLElement, Props> = DetailedHTMLProps<HTMLAttributes<E>, E> & Props;
 
 declare module 'react' {
   namespace JSX {
     interface IntrinsicElements {
-      'e-button': React.DetailedHTMLProps<React.HTMLAttributes<EButton>, EButton>;
-      'e-input': React.DetailedHTMLProps<React.HTMLAttributes<EInput>, EInput>;
+      'e-button': EpaperProps<
+        EButton,
+        {
+          type?: 'button' | 'submit' | 'reset';
+          variant?: 'primary' | 'secondary' | 'destructive';
+          disabled?: boolean;
+          'one-click'?: (e: CustomEvent<{ originalEvent: MouseEvent }>) => void;
+        }
+      >;
+      'e-input': EpaperProps<
+        EInput,
+        {
+          name?: string;
+          type?: string;
+          label?: string;
+          required?: boolean;
+          disabled?: boolean;
+          'one-change'?: (e: CustomEvent<EChangeDetail<string>>) => void;
+        }
+      >;
     }
   }
 }
 ```
 
+### Known limitations with frameworks
+
+These follow from rendering into the light DOM.
+
+**Conditional children break containers.** `<e-card>`, `<e-alert>`, `<e-dialog>`,
+`<e-form>`, `<e-popover>`, `<e-result>` and similar components move their authored
+children into an internal wrapper. React still expects those nodes directly under
+the element, so inserting or removing one later throws `NotFoundError` from
+`insertBefore` or `removeChild`. Text children of `<e-button>`, `<e-tag>`,
+`<e-chip>`, `<e-link>`, `<e-text>` and `<e-title>` do not throw, but changing the
+text replaces the rendered control with a bare text node.
+
+What works:
+
+- Keep the child list static and put what changes into one plain element of your
+  own: `<e-card><div>{content}</div></e-card>`.
+- Change the framework key to re-mount the element: `<e-button key={label}>`.
+  This costs a repaint of the element.
+- Prefer attributes (`label`, `title`, `value`) over children where a component
+  offers both.
+- Components that read child elements as data — `<e-select>`, `<e-tabs>`,
+  `<e-timeline>`, `<e-menu>`, `<e-radio-group>` — leave them in place. Adding,
+  removing and reordering keyed items works there.
+
+**Cloned entry content.** The content of `<e-timeline-item>`, `<e-desc-item>` and
+`<e-collapse-panel>` is displayed as a clone. Listeners attached to the authored
+nodes do not fire, and a named form field inside is submitted twice. Use event
+delegation, and keep form fields out of these elements.
+
+**Rendered markup is not a round trip.** `cloneNode(true)`, or reading `outerHTML`
+and parsing it again, copies the rendered subtree, and the copy wraps it a second
+time. Create a new element from the authored markup.
+
+**Define the elements after the HTML is parsed.** A component reads its children
+when it connects. If the library is already defined while the parser is still
+streaming the document, for example from an `async` script, an element can connect
+before its children exist. A plain `<script type="module">` is deferred and safe.
+
+**Inside another component's shadow root** the page's stylesheets do not apply.
+Load the library's CSS in that root as well.
+
 ## Status
 
-The 1.0 line is stable. Component attributes, events, slots and exported classes
+The current major is 2.x. Component attributes, events, slots and exported classes
 are public API and follow [Semantic Versioning](https://semver.org/); breaking
 changes require a major version and an entry in
 [`CHANGELOG.md`](./CHANGELOG.md), which also documents the known limitations of
@@ -828,6 +964,7 @@ apps/
 | [`THEMING.md`](./THEMING.md)           | Users                | CSS custom-property registry and override patterns.                                                                  |
 | [`CONTRIBUTING.md`](./CONTRIBUTING.md) | Contributors         | Component-author conventions, release process and PR checklist.                                                      |
 | [`CHANGELOG.md`](./CHANGELOG.md)       | Everyone             | Version history, migrations, and known limitations.                                                                  |
+| [`SECURITY.md`](./SECURITY.md)         | Everyone             | Supported versions and how to report a vulnerability.                                                                |
 | [`AGENTS.md`](./AGENTS.md)             | AI agents            | Working guide for Claude Code and similar tools.                                                                     |
 
 ## Development
@@ -845,15 +982,16 @@ npm run test-storybook    # Run Storybook a11y/interaction tests
 npm run build             # ES bundles + d.ts + minified CSS + CEM + tag map
 npm run build-storybook   # Static Storybook for hosting
 npm run analyze           # Re-emit custom-elements.json + elements.d.ts
-npm run lint              # ESLint
-npm run lint:check        # ESLint with --max-warnings=0 (CI gate)
+npm run lint              # ESLint + Stylelint
+npm run lint:check        # the same with --max-warnings=0 (CI gate)
 npm run type-check        # tsc --noEmit
 npm run format            # Prettier write
 npm run format:check      # Prettier check (CI gate)
 npm run size              # size-limit budget check on dist/
 npm run size:why          # size-limit with bundle-analyzer
+npm run docs:components   # Regenerate the component READMEs (needs dist/, CI checks the result)
 npm run validate:sample-app        # this README's runtime claims, against dist/, in Chromium
-npm run validate:sample-app:types  # this README's TypeScript snippets, strict-compiled against dist/
+npm run validate:sample-app:types  # this README's TypeScript snippets, strict-compiled against dist/ (bundler + nodenext)
 ```
 
 ### Build pipeline
@@ -867,7 +1005,9 @@ npm run validate:sample-app:types  # this README's TypeScript snippets, strict-c
    from `src/styles/` to `dist/styles/`, runs them through Lightning CSS, writes
    `*.min.css` plus `*.min.css.map`, and concatenates the three base layers into
    `dist/styles/epaper.min.css`.
-3. **`tsc -p tsconfig.build.json`** emits the `.d.ts` files into `dist/`.
+3. **`tsc -p tsconfig.build.json`** emits the `.d.ts` files into `dist/`, and
+   `node scripts/flatten-dts.mjs` flattens them to match the `exports` map and adds
+   the file extensions that `nodenext` resolution requires.
 4. **`cem analyze` and `node scripts/gen-tag-map.mjs`** produce
    `dist/custom-elements.json`, `dist/web-types.json`,
    `dist/vscode.html-custom-data.json`, `dist/vscode.css-custom-data.json` and
@@ -943,7 +1083,8 @@ stages, each gating the next:
 4. **Update** installs the freshly published version from the registry into an
    empty project, registers the elements in jsdom to confirm the artifact works
    as shipped, verifies the provenance attestation, and redeploys the site and
-   Storybook from the tagged source.
+   Storybook from the tagged source. The same version is also published to GitHub
+   Packages.
 
 Tags carrying a prerelease part, such as `v1.1.0-rc.1`, are published under the
 `next` dist-tag instead of `latest`. The site is additionally redeployed after
@@ -955,9 +1096,9 @@ pushed; [CONTRIBUTING.md](./CONTRIBUTING.md) documents the exact sequence.
 ## Cross-browser testing
 
 Every component story is tested on Chrome, Edge and desktop WebKit through
-BrowserStack. Firefox and mobile WebKit are configured in `browserstack.yml`
-but held out of the CI matrix; `.github/workflows/browserstack.yml` records why
-next to the `platform:` list. The suite rejects runtime and
+BrowserStack. Firefox and mobile WebKit can be run locally but are held out of the
+CI matrix; `.github/workflows/browserstack.yml` records why next to the
+`platform:` list. The suite rejects runtime and
 rendering failures and also enforces that every registered custom element is
 covered by Storybook. See [BROWSERSTACK.md](./BROWSERSTACK.md) for the complete
 matrix, CI setup, reports, and local commands.

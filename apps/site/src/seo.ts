@@ -27,6 +27,8 @@ import { ARTICLES, articlePath, articlesOfKind, readingMinutes, type Article } f
 import { blocksMarkdown } from './blocks';
 import { FAQ, faqItems, homeQuestions } from './faq';
 import {
+  BUNDLE_SIZE,
+  COMPONENT_COUNT,
   COMPONENTS,
   EINK_CONSTRAINTS,
   FEATURES,
@@ -256,9 +258,8 @@ function homeGraph(): Record<string, unknown>[] {
       applicationCategory: 'DeveloperApplication',
       applicationSubCategory: 'Web component library',
       operatingSystem: 'Any browser with custom elements and ElementInternals',
-      description:
-        'A library of 81 e-ink web components: vanilla custom elements for e-paper displays, with surgical DOM updates, no animations, no :hover states and no Shadow DOM.',
-      softwareRequirements: 'Evergreen Chrome, Edge, Firefox or Safari 16.4+',
+      description: `A library of ${COMPONENT_COUNT} e-ink web components: vanilla custom elements for e-paper displays, with surgical DOM updates, no animations, no :hover states and no Shadow DOM.`,
+      softwareRequirements: 'Chrome 94+, Edge 94+, Firefox 98+ or Safari 16.4+',
       featureList: FEATURES.map((f) => f.title),
       isBasedOn: { '@id': `${SITE_ORIGIN}/#software` },
       author: AUTHOR,
@@ -740,7 +741,7 @@ export function llmsTxt(opts: { version: string; stars: string }): string {
   return `# ${SITE_NAME}
 
 > A vanilla custom-element library of e-ink web components. ${COMPONENTS.length}
-> framework-agnostic components for e-paper displays in about 58 KB brotli, MIT
+> framework-agnostic components for e-paper displays in about ${BUNDLE_SIZE} brotli, MIT
 > licensed, zero runtime dependencies.
 
 EPaper is built for electrophoretic (e-ink) panels rather than backlit screens. The
@@ -780,8 +781,8 @@ ships only what it uses.
 - Repository: ${REPO_URL} (${opts.stars} stars)
 - Author: Marco Mattes — https://mattes.dev
 - Components: ${COMPONENTS.length}
-- Bundle: about 58 KB brotli for the full barrel
-- Requires: evergreen browsers with custom elements and \`ElementInternals\`
+- Bundle: about ${BUNDLE_SIZE} brotli for the full barrel
+- Requires: Chrome 94+, Edge 94+, Firefox 98+ or Safari 16.4+
 
 ## Pages
 

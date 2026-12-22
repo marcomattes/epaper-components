@@ -14,6 +14,7 @@
 //      has a caveat in it. An FAQ that only markets is one an engine learns
 //      to distrust.
 import type { Block } from './blocks';
+import { BUNDLE_SIZE, COMPONENT_COUNT } from './data';
 
 export interface FaqItem {
   /** The question, phrased the way it is asked. */
@@ -36,8 +37,8 @@ export const FAQ: FaqGroup[] = [
       {
         q: 'What is EPaper?',
         a: [
-          'EPaper is an open-source library of 81 web components built for e-paper and e-ink (also spelled "eink") displays. The components are vanilla custom elements — they extend `HTMLElement` directly, use no Shadow DOM, ship no animations and depend on no framework.',
-          'It is published as `@marcomattes/epaper-components` under the MIT licence, and the full barrel is roughly 58 KB brotli.',
+          `EPaper is an open-source library of ${COMPONENT_COUNT} web components built for e-paper and e-ink (also spelled "eink") displays. The components are vanilla custom elements: no Shadow DOM, no animations and no framework dependency.`,
+          `It is published as \`@marcomattes/epaper-components\` under the MIT licence, and the full barrel is about ${BUNDLE_SIZE} brotli.`,
         ],
       },
       {
@@ -81,8 +82,8 @@ import '@marcomattes/epaper-components/input';
       {
         q: 'Which browsers are supported?',
         a: [
-          'Evergreen Chrome, Edge, Firefox and Safari. The two hard requirements are custom elements and `ElementInternals` with form association, which Safari was last to ship in 16.4.',
-          'There is no polyfill path for older browsers, and none is planned — the form controls depend on `ElementInternals` behaviour that a polyfill cannot reproduce faithfully.',
+          'Chrome and Edge 94, Firefox 98 and Safari 16.4, or newer. Firefox and Safari are limited by `ElementInternals`, which the form controls need; Chrome and Edge by the syntax level of the published modules.',
+          'Older browsers fail to parse the modules, so a polyfill does not help and none is planned. Check the WebView version of an e-paper device before committing to it — many ship a browser that is several years old.',
         ],
       },
     ],
@@ -149,15 +150,17 @@ import '@marcomattes/epaper-components/input';
       {
         q: 'Can I use EPaper with React?',
         a: [
-          'Yes, and it got much easier with React 19, which added proper custom-element support — attributes, properties and custom events now work as expected.',
-          'On React 18 and earlier you need `ref`-based event wiring for custom events, because React 18 does not attach listeners for events it does not know about. That is the one genuine friction point, and it is a React limitation rather than a library one.',
+          'Yes, with restrictions. React 19 sets attributes and properties on custom elements and attaches listeners for custom events; React 18 needs a `ref` and `addEventListener` for the events.',
+          'In React 19 the event prop is `on` followed by the exact event name, so `e-change` is `one-change`. `onE-change` compiles and never fires.',
+          'The main restriction concerns children. Container components such as `<e-card>`, `<e-dialog>` and `<e-form>` move their children into an internal wrapper, and React throws when it later inserts or removes one of them. Keep those children static, or change the `key` of the element to re-mount it. The README lists the affected components and the patterns that work.',
+          'With server rendering, hydrate first and import the library afterwards. If the elements upgrade before hydration, React finds different markup and discards the server-rendered tree.',
         ],
         extra: [
           {
             kind: 'code',
             lang: 'jsx',
-            code: `// React 19: this just works.
-<e-input label="Name" onE-change={(e) => setName(e.detail.value)} />
+            code: `// React 19: "on" + the exact event name.
+<e-input label="Name" one-change={(e) => setName(e.detail.value)} />
 
 // React 18: wire the listener through a ref.
 const ref = useRef(null);
@@ -174,14 +177,14 @@ return <e-input ref={ref} label="Name" />;`,
       {
         q: 'Does it work with Vue, Svelte or Angular?',
         a: [
-          'Yes, all three handle custom elements and their events natively. Vue needs `compilerOptions.isCustomElement` configured so it does not warn about unknown tags; Angular needs `CUSTOM_ELEMENTS_SCHEMA` on the module. Svelte needs no configuration at all.',
+          'Yes, all three handle custom elements and their events natively. The restriction on dynamic children of container components is not specific to React, so keep those children static there too. Vue needs `compilerOptions.isCustomElement` configured so it does not warn about unknown tags; Angular needs `CUSTOM_ELEMENTS_SCHEMA` on the module. Svelte needs no configuration at all.',
         ],
       },
       {
         q: 'Can I server-render pages that use EPaper?',
         a: [
-          'Yes, with a caveat about which components. Because there is no Shadow DOM, markup is just markup — an SSR framework emits the tags and the elements upgrade on the client.',
-          "The caveat is that components building their DOM from attributes in `connectedCallback` show nothing until the JavaScript runs. Where content must be readable without scripting, emit the library's markup and class names directly; this site does exactly that for its prose pages.",
+          'Yes. The package imports on a server without a DOM, and the framework emits the tags with their authored children. The elements render when the library is loaded in the browser, which should happen after hydration.',
+          "Nothing is visible until then: `base.css` hides unregistered elements inside `.ink-page`. Where content must be readable without scripting, emit the library's markup and class names directly; this site does exactly that for its prose pages.",
         ],
       },
       {
@@ -218,7 +221,7 @@ return <e-input ref={ref} label="Name" />;`,
       {
         q: 'Do the inputs work inside a normal <form>?',
         a: [
-          'Yes. Every input is a form-associated custom element built on `ElementInternals`, so it appears in `FormData`, participates in constraint validation, responds to `form.reset()` and restores its value after a back-button navigation.',
+          'Yes. The form controls are form-associated custom elements built on `ElementInternals`, so each one appears in `FormData`, participates in constraint validation, responds to `form.reset()` and restores its value after a back-button navigation.',
           'No hidden `<input>` shims are involved — the controls are real form participants.',
         ],
       },
@@ -261,13 +264,13 @@ return <e-input ref={ref} label="Name" />;`,
       {
         q: 'Is EPaper based on Lit?',
         a: [
-          'No. The components extend `HTMLElement` directly and have zero runtime dependencies. Lit appears only as a development dependency, used for templating in Storybook stories.',
+          'No. The components are plain custom elements and have zero runtime dependencies. Lit appears only as a development dependency, used for templating in Storybook stories.',
         ],
       },
       {
         q: 'How big is it?',
         a: [
-          'About 58 KB brotli for the full barrel with all 81 components registered. Individual components are far smaller — the size budget enforced in CI is 6 KB for `<e-button>` and 8 KB for `<e-input>`, both brotli.',
+          `About ${BUNDLE_SIZE} brotli for the full barrel with all ${COMPONENT_COUNT} components registered. Individual components are far smaller — the size budget enforced in CI is 6 KB for \`<e-button>\` and 8 KB for \`<e-input>\`, both brotli. Import components by sub-path to get that: a named import from the barrel, such as \`import { EButton }\`, bundles all of them.`,
         ],
       },
       {
@@ -279,7 +282,7 @@ return <e-input ref={ref} label="Name" />;`,
       {
         q: 'Is it production ready?',
         a: [
-          'It is at version 1.x with a stable public API, a test suite running in real browsers, visual regression baselines and size budgets enforced in CI.',
+          'It is at version 2.x and follows semantic versioning. CI runs the test suite in real browsers and enforces visual regression baselines and size budgets.',
           'It is also a young project with a single maintainer. That is a reasonable trade for many teams and the wrong one for others — the code is MIT licensed and the repository is public, so the due diligence is available to anyone who needs to do it.',
         ],
       },
@@ -329,8 +332,7 @@ export function faqId(text: string): string {
 const HOME_QUESTIONS: Array<{ q: string; teaser: string }> = [
   {
     q: 'What is EPaper?',
-    teaser:
-      'An MIT-licensed set of 81 web components for e-paper and e-ink displays, published as `@marcomattes/epaper-components`.',
+    teaser: `An MIT-licensed set of ${COMPONENT_COUNT} web components for e-paper and e-ink displays, published as \`@marcomattes/epaper-components\`.`,
   },
   {
     q: 'Do I need an e-paper display to use this?',
@@ -344,7 +346,7 @@ const HOME_QUESTIONS: Array<{ q: string; teaser: string }> = [
   },
   {
     q: 'How big is it?',
-    teaser: 'About 58 KB brotli for all 81 components; a single component is far smaller.',
+    teaser: `About ${BUNDLE_SIZE} brotli for all ${COMPONENT_COUNT} components; a single component is far smaller.`,
   },
 ];
 

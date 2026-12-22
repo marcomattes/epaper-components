@@ -5,18 +5,12 @@
 // representative story per component and commits the PNG as a baseline, so the
 // site build reuses those files instead of standing up a second renderer.
 //
-// The baselines are named `<category>-<name>--<story>.png`, which is the same
-// `category-name` slug the component tiles already build for their Storybook
-// deep-link. That is what makes the join possible without a hand-maintained
-// mapping.
+// The baselines are named `<category>-<name>-<story>-chromium-linux.png`. The
+// first two segments are the `category-name` slug the component tiles already
+// build for their Storybook deep-link, and neither contains a hyphen. That is
+// what makes the join possible without a hand-maintained mapping.
 //
-// Two families of files live in that directory:
-//   • `primitives-button--allvariants.png`                — written by our test
-//   • `primitives-button-allvariants-chromium-linux.png`  — Vitest's own copy
-// Only the first is read here; the second is an implementation detail of the
-// browser runner and is skipped.
-//
-// Published names drop the `--story` suffix (`/shots/primitives-button.png`)
+// Published names drop the story and platform part (`/shots/primitives-button.png`)
 // so that renaming a story does not change a public URL.
 import { copyFile, mkdir, readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -30,6 +24,9 @@ export const SHOTS_SRC = resolve(
   __dirname,
   '../../../packages/epaper-components/src/components/__tests__/__screenshots__',
 );
+
+/** `<category>-<name>-<story>-chromium-linux.png`, capturing `category-name`. */
+const BASELINE_RE = /^([a-z0-9]+-[a-z0-9]+)-[a-z0-9-]+-chromium-linux\.png$/;
 
 /** Site-absolute directory the previews are published under. No trailing slash. */
 export const SHOTS_URL_BASE = '/shots';
@@ -72,29 +69,20 @@ export function pngSize(buf) {
 /**
  * Minimum fraction of non-white pixels for a baseline to be worth publishing.
  *
- * Not every committed baseline actually shows its component. Four of them are
- * blank white rectangles and a fifth is an empty container outline, because
- * the screenshot suite captured the story wrapper before the element had
- * rendered anything into it:
+ * The screenshot suite can capture a story before its element has rendered, and
+ * the result is a blank rectangle. A blank tile reads as "this component draws
+ * nothing", so it is worse than a text-only one. Filtering on the picture
+ * rather than on a deny list means a fixed story shows up on the next build.
  *
- *   primitives-icon 0%   typography-text 0%   typography-title 0%
- *   primitives-badge 0.8%                     primitives-button 1.2%
- *
- * A blank tile is worse than no tile — it reads as "this component draws
- * nothing". They are filtered here rather than in a hard-coded deny list so
- * that fixing the underlying stories makes the previews appear on the next
- * build, with no change to this file.
- *
- * The floor sits below every baseline that does render: the sparsest real one
- * is composite-floatbutton at 2.5%.
+ * The floor sits just below the sparsest baseline that does render.
  */
 const MIN_INK = 0.015;
 
 /** Channel value at or above which a pixel counts as paper rather than ink. */
 const WHITE = 240;
 
-/** Bytes per pixel for the one colour type decoded here (8-bit RGB). */
-const RGB_BPP = 3;
+/** Bytes per pixel by PNG colour type, for the two decoded here: RGB and RGBA. */
+const BYTES_PER_PIXEL = { 2: 3, 6: 4 };
 
 /**
  * Paeth predictor: of the three neighbouring bytes, the one the linear
@@ -125,15 +113,16 @@ function paeth(a, b, c) {
  * @param {number} filter Filter type byte, 0-4.
  * @param {Buffer} line Filtered bytes in, reconstructed bytes out.
  * @param {Buffer} prev Previous reconstructed scanline.
+ * @param {number} bpp Bytes per pixel.
  * @returns {boolean} false if the filter type is unknown.
  */
-function unfilterRow(filter, line, prev) {
+function unfilterRow(filter, line, prev, bpp) {
   if (filter < 0 || filter > 4) return false; // unknown filter — do not guess
 
   for (let i = 0; i < line.length; i++) {
-    const a = i >= RGB_BPP ? line[i - RGB_BPP] : 0;
+    const a = i >= bpp ? line[i - bpp] : 0;
     const b = prev[i];
-    const c = i >= RGB_BPP ? prev[i - RGB_BPP] : 0;
+    const c = i >= bpp ? prev[i - bpp] : 0;
     let add = 0;
     if (filter === 1) add = a;
     else if (filter === 2) add = b;
@@ -177,10 +166,11 @@ function inflateIdat(buf) {
  * Fraction of a PNG's pixels that are not near-white, or null if the file is
  * in a format this reader does not decode.
  *
- * Every committed baseline is 8-bit truecolour (colour type 2), non-interlaced
- * — that is what the browser runner writes — so that is the only combination
- * decoded here. Anything else returns null and is published unchecked: an
- * unrecognised encoding is not evidence that the picture is empty.
+ * Every committed baseline is 8-bit truecolour, with or without alpha (colour
+ * types 2 and 6), and non-interlaced, so those are the only combinations
+ * decoded here. The alpha channel is ignored; the screenshots are opaque.
+ * Anything else returns null and is published unchecked: an unrecognised
+ * encoding is not evidence that the picture is empty.
  *
  * @param {Buffer} buf
  * @returns {number | null}
@@ -193,13 +183,14 @@ export function inkRatio(buf) {
   const bitDepth = buf.readUInt8(24);
   const colorType = buf.readUInt8(25);
   const interlace = buf.readUInt8(28);
-  if (bitDepth !== 8 || colorType !== 2 || interlace !== 0) return null;
+  const bpp = BYTES_PER_PIXEL[colorType];
+  if (bitDepth !== 8 || bpp === undefined || interlace !== 0) return null;
   if (!width || !height) return null;
 
   const raw = inflateIdat(buf);
   if (raw === null) return null;
 
-  const stride = width * RGB_BPP;
+  const stride = width * bpp;
   // Each scanline is one filter byte plus `stride` bytes of pixel data.
   if (raw.length < height * (stride + 1)) return null;
 
@@ -210,9 +201,9 @@ export function inkRatio(buf) {
   for (let y = 0; y < height; y++) {
     const start = y * (stride + 1);
     raw.copy(line, 0, start + 1, start + 1 + stride);
-    if (!unfilterRow(raw[start], line, prev)) return null;
+    if (!unfilterRow(raw[start], line, prev, bpp)) return null;
 
-    for (let x = 0; x < stride; x += RGB_BPP) {
+    for (let x = 0; x < stride; x += bpp) {
       if (line[x] < WHITE || line[x + 1] < WHITE || line[x + 2] < WHITE) ink++;
     }
     line.copy(prev);
@@ -271,12 +262,8 @@ export async function readShots() {
   files.sort(byCodeUnit);
 
   for (const file of files) {
-    if (!file.endsWith('.png')) continue;
-    // Our own baselines are the only ones with the `--story` separator;
-    // Vitest's `-chromium-linux` copies never match it.
-    const slug = file.split('--')[0];
-    if (!slug || slug === file) continue;
-    if (shots[slug]) continue;
+    const slug = BASELINE_RE.exec(file)?.[1];
+    if (!slug || shots[slug]) continue;
 
     /** @type {Buffer} */
     let buf;
