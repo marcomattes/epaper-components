@@ -2,21 +2,31 @@
 
 # `<e-sparkline>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-sparkline screenshot" src="../__tests__/__screenshots__/display-sparkline-empty-chromium-linux.png" width="480" /></p>
 
 Monochrome mini-chart with a static line and explicit trend cue.
+
+The chart uses a single SVG polyline, no animation and no color-dependent
+meaning. The first-to-last direction is repeated as readable text.
+
+The dashed guide line marks the `threshold` when one is given. Without it the
+guide stays on the vertical mid-line it has always used, so an existing chart
+looks unchanged.
+
+Since v1.1.0.
 
 > Source: [sparkline.ts](./sparkline.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `values` | `string` | — | JSON array of finite numbers. |
-| `label` | `string` | — | Visible and accessible series label. |
-| `min` | `number` | — | Optional fixed lower bound. |
-| `max` | `number` | — | Optional fixed upper bound. |
-| `hide-caption` | `boolean` | — | Hides the label, latest value and trend caption. |
+| Attribute      | Type      | Default | Description                                                                                                                                                                                                                                                                                                    |
+| -------------- | --------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `values`       | `string`  | —       | JSON array of finite numbers.                                                                                                                                                                                                                                                                                  |
+| `label`        | `string`  | —       | Visible and accessible series label.                                                                                                                                                                                                                                                                           |
+| `min`          | `number`  | —       | Optional fixed lower bound.                                                                                                                                                                                                                                                                                    |
+| `max`          | `number`  | —       | Optional fixed upper bound.                                                                                                                                                                                                                                                                                    |
+| `threshold`    | `number`  | —       | Value the dashed guide line marks — a warning limit, a target, a setpoint. The latest reading's position relative to it is exposed as `data-threshold` on the figure (`above` / `below` / `at`) and appended to the accessible label. Values outside `min`…`max` are clamped onto the plot area. @since v2.0.0 |
+| `hide-caption` | `boolean` | —       | Hides the label, latest value and trend caption.                                                                                                                                                                                                                                                               |
 
 ## Events
 

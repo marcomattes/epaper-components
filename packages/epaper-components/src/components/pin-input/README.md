@@ -2,33 +2,43 @@
 
 # `<e-pin-input>`
 
-<p><img alt="e-pin-input screenshot" src="../__tests__/__screenshots__/inputs-pininput--default.png" width="480" /></p>
+<p><img alt="e-pin-input screenshot" src="../__tests__/__screenshots__/inputs-pininput-default-chromium-linux.png" width="480" /></p>
 
 Fixed-length code entry as separate digit boxes, with auto-advance.
+
+Form-associated: participates in `<form>` submission and FormData.
+
+One box per digit rather than one wide field: on a kiosk panel the boxes
+tell the user how many digits are expected before they start, and the
+caret — which is nearly invisible at 1-bit — stops being the only cue for
+where input goes. Typing advances, `Backspace` on an empty box steps back,
+and pasting a full code fills every box at once.
+
+Since v2.0.0.
 
 > Source: [pin-input.ts](./pin-input.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | — | Current code. Longer input is truncated to `length`. |
-| `length` | `number` | `4` | Number of digit boxes (1–12). |
-| `masked` | `boolean` | — | Hides the entered digits, as a PIN pad does. |
-| `label` | `string` | — | Label rendered above the boxes. |
-| `hint` | `string` | — | Helper text rendered below the boxes. |
-| `disabled` | `boolean` | — | Disables interaction. Presence alone disables. |
-| `required` | `boolean` | — | Requires every box to be filled. |
-| `required-message` | `string` | — | Message reported when `required` is not satisfied. |
-| `default-value` | `string` | — | Code restored by a form reset. |
-| `name` | `string` | — | Form field name. Required to participate in `FormData`. |
+| Attribute          | Type      | Default | Description                                             |
+| ------------------ | --------- | ------- | ------------------------------------------------------- |
+| `value`            | `string`  | —       | Current code. Longer input is truncated to `length`.    |
+| `length`           | `number`  | `4`     | Number of digit boxes (1–12).                           |
+| `masked`           | `boolean` | —       | Hides the entered digits, as a PIN pad does.            |
+| `label`            | `string`  | —       | Label rendered above the boxes.                         |
+| `hint`             | `string`  | —       | Helper text rendered below the boxes.                   |
+| `disabled`         | `boolean` | —       | Disables interaction. Presence alone disables.          |
+| `required`         | `boolean` | —       | Requires every box to be filled.                        |
+| `required-message` | `string`  | —       | Message reported when `required` is not satisfied.      |
+| `default-value`    | `string`  | —       | Code restored by a form reset.                          |
+| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-input` | `CustomEvent<{value: string}>` | Fired on every digit typed or deleted. |
-| `e-change` | `CustomEvent<{value: string}>` | Fired once the last box is filled. |
+| Event      | Detail                         | Description                            |
+| ---------- | ------------------------------ | -------------------------------------- |
+| `e-input`  | `CustomEvent<{value: string}>` | Fired on every digit typed or deleted. |
+| `e-change` | `CustomEvent<{value: string}>` | Fired once the last box is filled.     |
 
 ## Slots
 
@@ -36,6 +46,6 @@ _None._
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | no |  |
+| Property | Type     | Read-only | Description |
+| -------- | -------- | --------- | ----------- |
+| `value`  | `string` | no        |             |

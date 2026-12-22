@@ -2,7 +2,7 @@
 
 # `<e-image>`
 
-<p><img alt="e-image screenshot" src="../__tests__/__screenshots__/display-image--default.png" width="480" /></p>
+<p><img alt="e-image screenshot" src="../__tests__/__screenshots__/display-image-default-chromium-linux.png" width="480" /></p>
 
 Image with fallback, native lazy-loading and optional caption.
 
@@ -13,27 +13,29 @@ rendered instead. `lazy` enables native `loading="lazy"`, which is the
 right choice on e-paper because it avoids speculative network fetches
 that would otherwise force a full refresh on render.
 
+Since v1.0.1.
+
 > Source: [image.ts](./image.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `src` | `string` | — | Image source URL. |
-| `alt` | `string` | — | Alternative text. Required for non-decorative images. |
-| `fallback` | `string` | — | URL to load if `src` fails. |
-| `caption` | `string` | — | Optional caption rendered below the image. |
-| `lazy` | `boolean` | — | Sets `loading="lazy"` on the underlying `<img>`. |
-| `width` | `string` | — | Forwarded to the underlying `<img>`. |
-| `height` | `string` | — | Forwarded to the underlying `<img>`. |
-| `fit` | `'cover'\|'contain'\|'fill'\|'none'` | `'cover'` | CSS object-fit value. |
+| Attribute  | Type                                 | Default   | Description                                           |
+| ---------- | ------------------------------------ | --------- | ----------------------------------------------------- |
+| `src`      | `string`                             | —         | Image source URL.                                     |
+| `alt`      | `string`                             | —         | Alternative text. Required for non-decorative images. |
+| `fallback` | `string`                             | —         | URL to load if `src` fails.                           |
+| `caption`  | `string`                             | —         | Optional caption rendered below the image.            |
+| `lazy`     | `boolean`                            | —         | Sets `loading="lazy"` on the underlying `<img>`.      |
+| `width`    | `string`                             | —         | Forwarded to the underlying `<img>`.                  |
+| `height`   | `string`                             | —         | Forwarded to the underlying `<img>`.                  |
+| `fit`      | `'cover'\|'contain'\|'fill'\|'none'` | `'cover'` | CSS object-fit value.                                 |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-load` | `CustomEvent<{value: 'src'\|'fallback'\|'placeholder'}>` | Fires when an image source successfully renders. |
-| `e-error` | `CustomEvent<{value: string}>` | Fires when both `src` and `fallback` fail. `value` is the source URL that ultimately failed. |
+| Event     | Detail                                                   | Description                                                                                  |
+| --------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `e-load`  | `CustomEvent<{value: 'src'\|'fallback'\|'placeholder'}>` | Fires when an image source successfully renders.                                             |
+| `e-error` | `CustomEvent<{value: string}>`                           | Fires when both `src` and `fallback` fail. `value` is the source URL that ultimately failed. |
 
 ## Slots
 

@@ -2,24 +2,37 @@
 
 # `<e-description-list>`
 
-<p><img alt="e-description-list screenshot" src="../__tests__/__screenshots__/display-descriptionlist--default.png" width="480" /></p>
+<p><img alt="e-description-list screenshot" src="../__tests__/__screenshots__/display-descriptionlist-default-chromium-linux.png" width="480" /></p>
 
 Key/value list rendered as a semantic `<dl>` grid.
 
-Reads entries from child `<e-desc-item>` elements at connect time. Each
-item contributes a term/detail pair. The grid wraps after `columns`
-pairs and supports horizontal (term beside detail) or vertical (term
-above detail) layout.
+Reads entries from child `<e-desc-item>` elements and keeps them live: the
+authored items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the rendered `<dl>` whenever an item is added,
+removed, or has its `term` or detail content changed. Pairs keep their DOM
+identity across a sync — only what actually changed is patched.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is first wired. `components.css` carries the
+`e-desc-item { display: none; }` rule that states it; the inline style is what
+holds even where that stylesheet is not loaded.
+
+Each item contributes a term/detail pair; the detail is a _clone_ of the
+item's child nodes, re-cloned only when the item's own markup changes. The
+grid wraps after `columns` pairs and supports horizontal (term beside
+detail) or vertical (term above detail) layout.
+
+Since v1.0.1.
 
 > Source: [description-list.ts](./description-list.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `columns` | `1\|2\|3\|4` | `1` | Number of pairs per row. |
-| `layout` | `'horizontal'\|'vertical'` | `'horizontal'` | Term placement relative to the detail. |
-| `bordered` | `boolean` | — | Adds a 2px border and divider lines between pairs. |
+| Attribute  | Type                       | Default        | Description                                                                          |
+| ---------- | -------------------------- | -------------- | ------------------------------------------------------------------------------------ |
+| `columns`  | `1\|2\|3\|4`               | `1`            | Number of pairs per row.                                                             |
+| `layout`   | `'horizontal'\|'vertical'` | `'horizontal'` | Term placement relative to the detail.                                               |
+| `bordered` | `boolean`                  | —              | Adds a 2px border and divider lines between pairs. `bordered="false"` counts as off. |
 
 ## Events
 
@@ -27,6 +40,22 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                                |
+| ----------- | ------------------------------------------ |
 | _(default)_ | Default slot for `<e-desc-item>` children. |
+
+## `<e-desc-item>`
+
+Single key/value pair inside an `<e-description-list>`.
+
+Acts as a data carrier; the parent renders the actual `<dt>`/`<dd>` and hides
+this element. The default slot is rendered as the detail and may contain
+HTML; editing it after mount updates the rendered pair.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                   |
+| --------- | -------- | ------- | ----------------------------- |
+| `term`    | `string` | —       | The label rendered as `<dt>`. |

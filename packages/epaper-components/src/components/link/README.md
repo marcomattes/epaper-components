@@ -2,19 +2,24 @@
 
 # `<e-link>`
 
-<p><img alt="e-link screenshot" src="../__tests__/__screenshots__/typography-link--default.png" width="480" /></p>
+<p><img alt="e-link screenshot" src="../__tests__/__screenshots__/typography-link-default-chromium-linux.png" width="480" /></p>
 
 Inline anchor styled with the design-system underline.
 
 Children are used as the link text.
 
+Since v1.0.1.
+
 > Source: [link.ts](./link.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `href` | `string` | `'#'` | Target URL. |
+| Attribute  | Type      | Default | Description                                                                                                                       |
+| ---------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `href`     | `string`  | `'#'`   | Target URL. A script-capable scheme (`javascript:`, `vbscript:`, `data:`) falls back to `#`.                                      |
+| `target`   | `string`  | —       | Browsing context for the link (`_blank`, `_self`, a frame name). @since v2.0.0                                                    |
+| `rel`      | `string`  | —       | Link relationship. When `target="_blank"` and no `rel` is authored, `noopener noreferrer` is applied automatically. @since v2.0.0 |
+| `external` | `boolean` | —       | Marks the link as leaving the site. Sets `data-external` on the anchor for the outward marker. @since v2.0.0                      |
 
 ## Events
 

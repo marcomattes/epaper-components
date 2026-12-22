@@ -2,24 +2,56 @@
 
 # `<e-anchor>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
-
 In-page navigation that highlights the current section while scrolling.
 
-Reads its items from child `<e-anchor-item>` elements at connect time.
+Reads its items from child `<e-anchor-item>` elements and keeps them live:
+the authored items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the rendered list whenever one is added,
+removed, relabelled or re-pointed. Links keep their DOM identity across a
+sync — only changed text, `href` and indentation are patched, so the
+scroll-spy never rebuilds the nav underneath itself.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is wired. `components.css` carries the
+`e-anchor-item { display: none; }` rule that states it; the inline style is what
+holds even where that stylesheet is not loaded.
+
+Since v1.0.1.
 
 > Source: [anchor.ts](./anchor.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `offset-top` | `number` | `80` | Pixels from the viewport top where a section is considered active. Reactive. |
+| Attribute    | Type     | Default | Description                                                                  |
+| ------------ | -------- | ------- | ---------------------------------------------------------------------------- |
+| `offset-top` | `number` | `80`    | Pixels from the viewport top where a section is considered active. Reactive. |
 
 ## Events
 
-_None._
+| Event      | Detail                         | Description                                                                                                                                                       |
+| ---------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `e-change` | `CustomEvent<{value: string}>` | Fired when scrolling, an item change or a new `offset-top` moves the highlight to a different entry. Not fired for the first highlight after mount. @since v2.0.0 |
 
 ## Slots
 
-_None._
+| Slot        | Description                                  |
+| ----------- | -------------------------------------------- |
+| _(default)_ | Default slot for `<e-anchor-item>` children. |
+
+## `<e-anchor-item>`
+
+Single navigation entry inside an `<e-anchor>` list.
+
+Acts as a data carrier; the parent `<e-anchor>` reads its attributes,
+renders the actual link and hides this element. Changing its attributes
+after mount updates the rendered link.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                                                                                                                     |
+| --------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `href`    | `string` | —       | Hash or URL the entry points to (e.g. `#section-id`). A script-capable scheme (`javascript:`, `vbscript:`, `data:`) is dropped. |
+| `title`   | `string` | —       | Visible label.                                                                                                                  |
+| `depth`   | `0\|1`   | `0`     | Indentation level. `0` is top-level, `1` is nested.                                                                             |

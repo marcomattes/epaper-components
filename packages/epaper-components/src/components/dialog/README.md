@@ -2,7 +2,7 @@
 
 # `<e-dialog>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-dialog screenshot" src="../__tests__/__screenshots__/feedback-dialog-default-chromium-linux.png" width="480" /></p>
 
 Modal dialog built on the native `<dialog>` element.
 
@@ -13,29 +13,31 @@ place where a full-panel refresh is appropriate on e-paper: the backdrop is
 a flat hatch fill (`--ink-hatch-cover`), never a translucent wash, because
 partial tones dither unpredictably between refreshes.
 
+Since v1.1.0.
+
 > Source: [dialog.ts](./dialog.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `open` | `boolean` | — | Reflects and controls visibility. Setting it opens the dialog, removing it closes. |
-| `heading` | `string` | — | Title rendered in the dialog header and wired up as its accessible name. |
-| `size` | `'small'\|'medium'\|'large'\|'full'` | `'medium'` | Width preset. `full` fills the viewport, which suits small panels. |
-| `no-close` | `boolean` | — | Hides the header close button. |
-| `aria-label` | — | — |  |
-| `static` | `boolean` | — | Prevents dismissal via `Escape` or a backdrop click. Use for a decision the user must make. |
+| Attribute    | Type                                 | Default    | Description                                                                                 |
+| ------------ | ------------------------------------ | ---------- | ------------------------------------------------------------------------------------------- |
+| `open`       | `boolean`                            | —          | Reflects and controls visibility. Setting it opens the dialog, removing it closes.          |
+| `heading`    | `string`                             | —          | Title rendered in the dialog header and wired up as its accessible name.                    |
+| `size`       | `'small'\|'medium'\|'large'\|'full'` | `'medium'` | Width preset. `full` fills the viewport, which suits small panels.                          |
+| `no-close`   | `boolean`                            | —          | Hides the header close button.                                                              |
+| `aria-label` | `string`                             | —          | Accessible name for a dialog with no `heading`. Observed, so it can be set after mount.     |
+| `static`     | `boolean`                            | —          | Prevents dismissal via `Escape` or a backdrop click. Use for a decision the user must make. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-open` | `CustomEvent<{value: boolean}>` | Fired after the dialog opened. `value` is always `true`. |
+| Event     | Detail                                                     | Description                                                                                |
+| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `e-open`  | `CustomEvent<{value: boolean}>`                            | Fired after the dialog opened. `value` is always `true`.                                   |
 | `e-close` | `CustomEvent<{value: boolean, reason: DialogCloseReason}>` | Fired after the dialog closed. `value` is always `false`; `reason` says what dismissed it. |
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
-| _(default)_ | Dialog body. |
-| `footer` | Trailing action area (typically one or two `<e-button>`s). |
+| Slot        | Description                                                |
+| ----------- | ---------------------------------------------------------- |
+| _(default)_ | Dialog body.                                               |
+| `footer`    | Trailing action area (typically one or two `<e-button>`s). |

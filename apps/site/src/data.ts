@@ -161,7 +161,7 @@ export const COMPONENT_COUNT = COMPONENTS.length;
  * Barrel size as `npm run size` reports it (minified and brotlied). Quoted in
  * several places, so it is stated once; update it here when the number moves.
  */
-export const BUNDLE_SIZE = '68 KB';
+export const BUNDLE_SIZE = '69 KB';
 
 export interface FeatureCard {
   icon: string;

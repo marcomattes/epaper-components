@@ -2,25 +2,27 @@
 
 # `<e-progress>`
 
-<p><img alt="e-progress screenshot" src="../__tests__/__screenshots__/display-progress--full.png" width="480" /></p>
+<p><img alt="e-progress screenshot" src="../__tests__/__screenshots__/display-progress-full-chromium-linux.png" width="480" /></p>
 
 Static progress indicator (linear bar or discrete steps).
 
 No animation: the bar updates as a single dirty rectangle which the EPDC
 can resolve with a partial waveform.
 
+Since v1.0.1.
+
 > Source: [progress.ts](./progress.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | `0` | Current value (0..max). |
-| `max` | `number` | `100` | Maximum value. |
-| `variant` | `'linear'\|'steps'` | `'linear'` | Visual style. |
-| `steps` | `number` | `5` | When `variant="steps"`, the number of segments. |
-| `label` | `string` | — | Accessible label, also rendered as a small caption. |
-| `hide-label` | `boolean` | — | Suppresses the visible caption while keeping the aria-label. |
+| Attribute    | Type                | Default    | Description                                                                                                                                                                                         |
+| ------------ | ------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`      | `number`            | `0`        | Current value (0..max).                                                                                                                                                                             |
+| `max`        | `number`            | `100`      | Maximum value.                                                                                                                                                                                      |
+| `variant`    | `'linear'\|'steps'` | `'linear'` | Visual style.                                                                                                                                                                                       |
+| `steps`      | `number`            | `5`        | When `variant="steps"`, the number of segments.                                                                                                                                                     |
+| `label`      | `string`            | —          | Accessible label, also rendered as a small caption. Without it an `aria-label` or `aria-labelledby` on the element is kept, and failing those the name falls back to the string table's `progress`. |
+| `hide-label` | `boolean`           | —          | Suppresses the visible caption while keeping the aria-label.                                                                                                                                        |
 
 ## Events
 

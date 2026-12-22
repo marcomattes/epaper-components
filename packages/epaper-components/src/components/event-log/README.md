@@ -2,23 +2,32 @@
 
 # `<e-event-log>`
 
-<p><img alt="e-event-log screenshot" src="../__tests__/__screenshots__/display-eventlog--empty.png" width="480" /></p>
+<p><img alt="e-event-log screenshot" src="../__tests__/__screenshots__/display-eventlog-empty-chromium-linux.png" width="480" /></p>
 
 Append-only event and alarm list that inserts new rows instead of re-rendering the log.
+
+Rows are keyed by `id`. A row that is already on screen keeps its DOM node
+when the data changes — only the fields that actually differ are patched,
+and a newly arrived event is inserted as a single node. On an e-paper panel
+that is the difference between a partial refresh of one row and a full-page
+GC16 flash of the whole list, which is why this replaces the
+`<e-timeline>` / `<e-list>` / `<e-table>` workarounds for live logs.
+
+Since v2.0.0.
 
 > Source: [event-log.ts](./event-log.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `data` | `string` | `'[]'` | JSON-encoded array of `{id, ts, message, severity?, source?, acknowledged?}`. |
-| `max-items` | `number` | `50` | Rows kept. Entries beyond it are dropped from the tail of the display order. |
-| `order` | `'newest'\|'oldest'` | `'newest'` | Sort direction of the `ts` field. |
-| `time-format` | `'time'\|'datetime'` | `'time'` | Whether a row shows the time alone or the full timestamp. |
-| `hide-source` | `boolean` | — | Hides the source column. |
-| `locale` | `string` | — | Locale for the timestamps. Defaults to the document language. |
-| `empty-text` | `string` | `'No events'` | Text shown while the log is empty. |
+| Attribute     | Type                 | Default    | Description                                                                                       |
+| ------------- | -------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| `data`        | `string`             | `'[]'`     | JSON-encoded array of `{id, ts, message, severity?, source?, acknowledged?}`.                     |
+| `max-items`   | `number`             | `50`       | Rows kept. Entries beyond it are dropped from the tail of the display order.                      |
+| `order`       | `'newest'\|'oldest'` | `'newest'` | Sort direction of the `ts` field.                                                                 |
+| `time-format` | `'time'\|'datetime'` | `'time'`   | Whether a row shows the time alone or the full timestamp.                                         |
+| `hide-source` | `boolean`            | —          | Hides the source column.                                                                          |
+| `locale`      | `string`             | —          | Formatting locale for the timestamps. Defaults to the nearest `lang`, then the document language. |
+| `empty-text`  | `string`             | —          | Text shown while the log is empty. Defaults to the string table's `noEvents`.                     |
 
 ## Events
 
@@ -30,6 +39,6 @@ _None._
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `entries` | `EventLogEntry[]` | yes | The rows currently held, in display order. |
+| Property  | Type              | Read-only | Description                                |
+| --------- | ----------------- | --------- | ------------------------------------------ |
+| `entries` | `EventLogEntry[]` | yes       | The rows currently held, in display order. |

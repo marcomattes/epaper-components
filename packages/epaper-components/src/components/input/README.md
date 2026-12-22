@@ -2,11 +2,13 @@
 
 # `<e-input>`
 
-<p><img alt="e-input screenshot" src="../__tests__/__screenshots__/inputs-input--attributechanges.png" width="480" /></p>
+<p><img alt="e-input screenshot" src="../__tests__/__screenshots__/inputs-input-attributechanges-chromium-linux.png" width="480" /></p>
 
 Single-line text input with label, hint and error states.
 
 Form-associated: participates in `<form>` submission and FormData.
+
+Since v1.0.1.
 
 > Source: [input.ts](./input.ts)
 
@@ -17,7 +19,7 @@ Form-associated: participates in `<form>` submission and FormData.
 | `value`            | `string`  | —        | Current value. Reflected via the `value` property.                                                                                               |
 | `error`            | `boolean` | —        | Marks the input as invalid. Sets `aria-invalid="true"` and a custom `ElementInternals` validity error so `form.checkValidity()` returns `false`. |
 | `error-message`    | `string`  | —        | Message reported to `ElementInternals.setValidity` when `error` is set. Defaults to "Invalid value.".                                            |
-| `disabled`         | `boolean` | —        | Disables interaction.                                                                                                                            |
+| `disabled`         | `boolean` | —        | Disables interaction. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables.               |
 | `readonly`         | `boolean` | —        | Renders as a non-editable read-only input. Still submitted with the form.                                                                        |
 | `aria-label`       | —         | —        |                                                                                                                                                  |
 | `placeholder`      | `string`  | —        | Native placeholder text.                                                                                                                         |
@@ -32,6 +34,10 @@ Form-associated: participates in `<form>` submission and FormData.
 | `min`              | `string`  | —        | Minimum value for numeric and date-like input types.                                                                                             |
 | `max`              | `string`  | —        | Maximum value for numeric and date-like input types.                                                                                             |
 | `step`             | `string`  | —        | Step interval for numeric and date-like input types.                                                                                             |
+| `autocomplete`     | `string`  | —        | Forwarded to the native `autocomplete` attribute.                                                                                                |
+| `inputmode`        | `string`  | —        | Forwarded to the native `inputmode` attribute (virtual keyboard layout).                                                                         |
+| `enterkeyhint`     | `string`  | —        | Forwarded to the native `enterkeyhint` attribute.                                                                                                |
+| `spellcheck`       | `string`  | —        | Forwarded to the native `spellcheck` attribute.                                                                                                  |
 | `default-value`    | `string`  | —        | Initial value used when `value` is not set.                                                                                                      |
 | `name`             | `string`  | —        | Form field name. Required to participate in `FormData`.                                                                                          |
 

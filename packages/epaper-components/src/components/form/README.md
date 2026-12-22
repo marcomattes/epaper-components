@@ -2,24 +2,50 @@
 
 # `<e-form>`
 
-<p><img alt="e-form screenshot" src="../__tests__/__screenshots__/composite-form--inline.png" width="480" /></p>
+<p><img alt="e-form screenshot" src="../__tests__/__screenshots__/composite-form-inline-chromium-linux.png" width="480" /></p>
 
 Form wrapper that intercepts `submit` and re-fires it as `e-submit`.
+
+On a blocked submission the form also reports which controls failed and
+moves focus to the first of them. Without that, a long form on a panel
+leaves the user scrolling blind for an error they cannot see — the browser
+refuses the submit and says nothing a custom control renders.
+
+Since v1.0.1.
 
 > Source: [form.ts](./form.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `layout` | `'inline'` | — | Set to `inline` to render fields on one line. |
+| Attribute      | Type       | Default | Description                                                                                                           |
+| -------------- | ---------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `layout`       | `'inline'` | —       | Set to `inline` to render fields on one line.                                                                         |
+| `novalidate`   | `boolean`  | —       | Skips constraint validation, as on a native `<form novalidate>`.                                                      |
+| `no-autofocus` | `boolean`  | —       | Suppresses the focus move on a blocked submission. The browser still focuses a natively focusable control on its own. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-submit` | `CustomEvent<{form: HTMLFormElement}>` | Fired when the inner form is submitted; the native submit is `preventDefault`-ed. |
+| Event       | Detail                                                          | Description                                                                                |
+| ----------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `e-submit`  | `CustomEvent<{form: HTMLFormElement}>`                          | Fired when the inner form is submitted; the native submit is `preventDefault`-ed.          |
+| `e-invalid` | `CustomEvent<{controls: HTMLElement[], form: HTMLFormElement}>` | Fired once per blocked submission, listing the controls that failed constraint validation. |
 
 ## Slots
 
 _None._
+
+## `<e-form-item>`
+
+Labeled wrapper for a single form control with hint and error states.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute        | Type      | Default | Description                                                                                                                                                                                                                                                    |
+| ---------------- | --------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`          | `string`  | —       | Field label rendered above the control.                                                                                                                                                                                                                        |
+| `hint`           | `string`  | —       | Helper text rendered below the control. Hidden when `error` is set.                                                                                                                                                                                            |
+| `error`          | `string`  | —       | Error message rendered below the control. Mirrored onto an `e-input`/`e-textarea` as `error` + `error-message`, unless the control already carries an author-set `error`.                                                                                      |
+| `required`       | `boolean` | —       | Marks the field as required: sets `required` on the inner control and renders the required pill. The pill lives inside the label, so with no `label` the semantics still reach the control but no pill is rendered.                                            |
+| `required-label` | `string`  | `'REQ'` | Text shown inside the required pill. Only visible while `label` is set. Hint and error text are linked to the control with `aria-describedby`, so a screen-reader user hears them; previously they were rendered next to the control but connected to nothing. |

@@ -2,7 +2,7 @@
 
 # `<e-tree>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-tree screenshot" src="../__tests__/__screenshots__/display-tree-checkable-chromium-linux.png" width="480" /></p>
 
 Hierarchical tree for navigation and display, with optional checkboxes.
 
@@ -19,27 +19,29 @@ and checks cascade to descendants; otherwise with `selectable` a row becomes
 the selection. Without either the tree is read-only and only reports
 `e-select` so the host can react.
 
+Since v1.1.0.
+
 > Source: [tree.ts](./tree.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `data` | `string` | `'[]'` | JSON-encoded array of `{value, label, children?}` nodes. |
-| `value` | `string` | — | Selected node value. Only meaningful with `selectable`. |
-| `checked` | `string` | — | Comma-separated values that are checked on first render. Checking a node cascades to its whole subtree. |
-| `default-expanded` | `string` | — | Comma-separated node values expanded on first render. |
-| `selectable` | `boolean` | — | Marks the activated row with `aria-selected`. |
-| `checkable` | `boolean` | — | Renders a checkbox per row. Takes precedence over `selectable` for what a click does. |
+| Attribute          | Type      | Default | Description                                                                                             |
+| ------------------ | --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `data`             | `string`  | `'[]'`  | JSON-encoded array of `{value, label, children?}` nodes.                                                |
+| `value`            | `string`  | —       | Selected node value. Only meaningful with `selectable`.                                                 |
+| `checked`          | `string`  | —       | Comma-separated values that are checked on first render. Checking a node cascades to its whole subtree. |
+| `checkable`        | `boolean` | —       | Renders a checkbox per row. Takes precedence over `selectable` for what a click does.                   |
+| `selectable`       | `boolean` | —       | Marks the activated row with `aria-selected`.                                                           |
+| `default-expanded` | `string`  | —       | Comma-separated node values expanded on first render.                                                   |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-expand` | `CustomEvent<{value: string, expanded: boolean}>` | Fired when a node expands or collapses. |
-| `e-error` | `CustomEvent<{error: Error, source: string}>` | Fired when `data` fails to parse as JSON. The tree falls back to `[]`. |
-| `e-check` | `CustomEvent<{value: string[]}>` | Fired when checkboxes change. `value` lists every fully checked node, parents included, in document order. |
-| `e-select` | `CustomEvent<{value: string}>` | Fired when a row is activated. `value` is the node's value. |
+| Event      | Detail                                            | Description                                                                                                |
+| ---------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `e-error`  | `CustomEvent<{error: Error, source: string}>`     | Fired when `data` fails to parse as JSON. The tree falls back to `[]`.                                     |
+| `e-check`  | `CustomEvent<{value: string[]}>`                  | Fired when checkboxes change. `value` lists every fully checked node, parents included, in document order. |
+| `e-select` | `CustomEvent<{value: string}>`                    | Fired when a row is activated. `value` is the node's value.                                                |
+| `e-expand` | `CustomEvent<{value: string, expanded: boolean}>` | Fired when a node expands or collapses.                                                                    |
 
 ## Slots
 
@@ -47,7 +49,8 @@ _None._
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `checkedValues` | `string[]` | yes | Values of every fully checked node, in document order. |
-| `value` | `string` | no | Selected node value, or `''` when nothing is selected. |
+| Property        | Type         | Read-only | Description                                                                                                                                                                                                        |
+| --------------- | ------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `data`          | `TreeNode[]` | no        | Nodes as objects (since v2.1.0). Assign an array of `{value, label, children?}` nodes or a JSON string; it is reflected to the `data` attribute. Mutating the returned array does not re-render — assign it again. |
+| `checkedValues` | `string[]`   | yes       | Values of every fully checked node, in document order.                                                                                                                                                             |
+| `value`         | `string`     | no        | Selected node value, or `''` when nothing is selected.                                                                                                                                                             |

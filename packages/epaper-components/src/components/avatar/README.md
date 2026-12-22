@@ -2,20 +2,22 @@
 
 # `<e-avatar>`
 
-<p><img alt="e-avatar screenshot" src="../__tests__/__screenshots__/display-avatar--circle.png" width="480" /></p>
+<p><img alt="e-avatar screenshot" src="../__tests__/__screenshots__/display-avatar-circle-chromium-linux.png" width="480" /></p>
 
 User avatar with image or initials fallback.
+
+Since v1.0.1.
 
 > Source: [avatar.ts](./avatar.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | `'?'` | Display name; the first one or two initials are rendered when no image is supplied. |
-| `src` | `string` | — | Image URL. When set, replaces the initials. |
-| `size` | `number` | `40` | Pixel size of the avatar (width and height). |
-| `shape` | `'square'\|'circle'` | `'square'` | Outline shape. |
+| Attribute | Type                 | Default    | Description                                                                         |
+| --------- | -------------------- | ---------- | ----------------------------------------------------------------------------------- |
+| `name`    | `string`             | `'?'`      | Display name; the first one or two initials are rendered when no image is supplied. |
+| `src`     | `string`             | —          | Image URL. When set, replaces the initials.                                         |
+| `size`    | `number`             | `40`       | Pixel size of the avatar (width and height).                                        |
+| `shape`   | `'square'\|'circle'` | `'square'` | Outline shape.                                                                      |
 
 ## Events
 
@@ -24,3 +26,42 @@ _None._
 ## Slots
 
 _None._
+
+## `<e-avatar-group>`
+
+Stack of avatars with overflow indicator.
+
+Reads avatar data from child `<e-avatar-item>` elements and keeps them live:
+the authored items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the rendered stack whenever one is added,
+removed, renamed or re-sourced. Rendered `<e-avatar>` elements keep their
+DOM identity across a sync — only changed attributes are patched.
+
+The items render nothing themselves, but each one is hidden with an inline
+`display:none` when it is wired so it can never take up layout. The stable
+form of that is a `e-avatar-item { display: none; }` rule in
+`components.css`; the inline style is what guarantees it without one.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                                                    |
+| --------- | -------- | ------- | -------------------------------------------------------------- |
+| `max`     | `number` | `4`     | Maximum visible avatars; remainder collapses into a `+N` chip. |
+| `size`    | `number` | `36`    | Pixel size applied to each avatar.                             |
+
+## `<e-avatar-item>`
+
+Single avatar entry inside an `<e-avatar-group>`.
+
+Acts as a data carrier; the parent renders the actual avatar.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                              |
+| --------- | -------- | ------- | ---------------------------------------- |
+| `name`    | `string` | —       | Display name used for initials fallback. |
+| `src`     | `string` | —       | Optional image URL.                      |

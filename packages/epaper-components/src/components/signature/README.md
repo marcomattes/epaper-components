@@ -2,33 +2,45 @@
 
 # `<e-signature>`
 
-<p><img alt="e-signature screenshot" src="../__tests__/__screenshots__/inputs-signature--default.png" width="480" /></p>
+<p><img alt="e-signature screenshot" src="../__tests__/__screenshots__/inputs-signature-default-chromium-linux.png" width="480" /></p>
 
 Handwritten signature captured on a canvas and submitted as a PNG file.
+
+Form-associated: the drawn signature is submitted as a `File`, so a
+`<form>` posts it as `multipart/form-data` exactly like an `<input
+type="file">` would, and `formStateRestoreCallback` puts a restored file
+back on the canvas.
+
+The pad draws pure black on pure white with a square-capped stroke — an
+anti-aliased pen would dither into grey on the next partial refresh — and
+the whole capture is one repaint of one element, not of the page.
+
+Since v2.0.0.
 
 > Source: [signature.ts](./signature.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `width` | `number` | `480` | Canvas backing width in pixels. |
-| `height` | `number` | `180` | Canvas backing height in pixels. |
-| `pen-width` | `number` | `3` | Stroke width in canvas pixels. |
-| `label` | `string` | — | Label rendered above the pad. |
-| `hint` | `string` | — | Helper text rendered below the pad. |
-| `clear-label` | `string` | `'Clear'` | Text of the clear button. |
-| `fallback-text` | `string` | — | Shown instead of the pad when the browser has no 2D canvas. |
-| `readonly` | `boolean` | — | Shows the current signature without accepting input. |
-| `disabled` | `boolean` | — | Disables interaction. Presence alone disables. |
-| `required` | `boolean` | — | Requires a signature before the form validates. |
-| `required-message` | `string` | — | Message reported when `required` is not satisfied. |
-| `name` | `string` | — | Form field name. Required to participate in `FormData`. |
+| Attribute          | Type      | Default | Description                                                                                                        |
+| ------------------ | --------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `width`            | `number`  | `480`   | Canvas backing width in pixels.                                                                                    |
+| `height`           | `number`  | `180`   | Canvas backing height in pixels.                                                                                   |
+| `pen-width`        | `number`  | `3`     | Stroke width in canvas pixels.                                                                                     |
+| `label`            | `string`  | —       | Label rendered above the pad.                                                                                      |
+| `hint`             | `string`  | —       | Helper text rendered below the pad.                                                                                |
+| `clear-label`      | `string`  | —       | Text of the clear button. Defaults to the string table's `clear`.                                                  |
+| `fallback-text`    | `string`  | —       | Shown instead of the pad when the browser has no 2D canvas. Defaults to the string table's `signatureUnavailable`. |
+| `aria-label`       | —         | —       |                                                                                                                    |
+| `readonly`         | `boolean` | —       | Shows the current signature without accepting input.                                                               |
+| `disabled`         | `boolean` | —       | Disables interaction. Presence alone disables.                                                                     |
+| `required`         | `boolean` | —       | Requires a signature before the form validates.                                                                    |
+| `required-message` | `string`  | —       | Message reported when `required` is not satisfied.                                                                 |
+| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                            |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                         | Description                                                                                    |
+| ---------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
 | `e-change` | `CustomEvent<{value: string}>` | Fired when a stroke ends or the pad is cleared. `value` is a PNG data URL, or `''` when empty. |
 
 ## Slots
@@ -37,7 +49,7 @@ _None._
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | no |  |
-| `empty` | `boolean` | yes | True while the pad holds a signature. |
+| Property | Type      | Read-only | Description                           |
+| -------- | --------- | --------- | ------------------------------------- |
+| `value`  | `string`  | no        |                                       |
+| `empty`  | `boolean` | yes       | True while the pad holds a signature. |

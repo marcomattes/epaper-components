@@ -2,23 +2,51 @@
 
 # `<e-select>`
 
-<p><img alt="e-select screenshot" src="../__tests__/__screenshots__/inputs-select--countries.png" width="480" /></p>
+<p><img alt="e-select screenshot" src="../__tests__/__screenshots__/inputs-select-countries-chromium-linux.png" width="480" /></p>
 
 Single-select dropdown built from `<e-option>` children.
 
+Reads its entries from child `<e-option>` elements and keeps them live: the
+authored items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the rendered listbox whenever one is added,
+removed, reordered, relabelled, re-valued or re-disabled. Rows keep their
+DOM identity by position. Selection is always re-derived from the host's
+own `value` attribute — never cached per row — so an unrelated option
+changing never moves the current selection, and the selected option
+disappearing simply leaves nothing selected (the trigger falls back to the
+placeholder) without touching `value` itself, the same way an already
+unmatched value behaves.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is first wired. `components.css` carries the
+`e-option { display: none; }` rule that states it; the inline style is what
+holds even where that stylesheet is not loaded.
+
 Form-associated: participates in `<form>` submission and FormData.
+
+Supports listbox type-ahead: characters typed in quick succession while the
+trigger or an option is focused are matched as one prefix, and repeating a
+single letter cycles through the options starting with it — matching a
+plain native `<select>`.
+
+Since v1.0.1.
 
 > Source: [select.ts](./select.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default     | Description                                             |
-| ------------------ | --------- | ----------- | ------------------------------------------------------- |
-| `value`            | `string`  | —           | Currently selected option value.                        |
-| `placeholder`      | `string`  | `'Select…'` | Trigger placeholder when no value is set.               |
-| `required`         | `boolean` | —           | Requires a selected option.                             |
-| `required-message` | `string`  | —           | Message reported when no required option is selected.   |
-| `name`             | `string`  | —           | Form field name. Required to participate in `FormData`. |
+| Attribute          | Type      | Default     | Description                                                                                                                                                                                                                                                                          |
+| ------------------ | --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `value`            | `string`  | —           | Currently selected option value. While the attribute is absent the select is unset: the trigger shows the placeholder and no option is marked selected, even when an option carries `value=""`. Writing `value=""` selects that option deliberately.                                 |
+| `placeholder`      | `string`  | `'Select…'` | Trigger label while nothing is selected. An absent _or empty_ attribute falls back to the localized `Select…`.                                                                                                                                                                       |
+| `disabled`         | `boolean` | —           | Disables interaction: the trigger leaves the tab flow, the menu cannot open and no key or click changes the value. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean` | —           | Requires a selected option.                                                                                                                                                                                                                                                          |
+| `required-message` | `string`  | —           | Message reported when no required option is selected.                                                                                                                                                                                                                                |
+| `default-value`    | `string`  | —           | Option value selected initially. Applied at mount when `value` is absent (since v2.1.0), and restored by a form reset.                                                                                                                                                               |
+| `name`             | `string`  | —           | Form field name. Required to participate in `FormData`.                                                                                                                                                                                                                              |
+| `aria-label`       | `string`  | —           | Accessible name, forwarded to the trigger and the option list. (since v2.1.0)                                                                                                                                                                                                        |
+| `aria-labelledby`  | `string`  | —           | Ids naming the control, forwarded like `aria-label`. (since v2.1.0)                                                                                                                                                                                                                  |
+| `aria-describedby` | `string`  | —           | Ids describing the control, forwarded to the trigger. (since v2.1.0)                                                                                                                                                                                                                 |
 
 ## Events
 
@@ -28,10 +56,30 @@ Form-associated: participates in `<form>` submission and FormData.
 
 ## Slots
 
-_None._
+| Slot        | Description                             |
+| ----------- | --------------------------------------- |
+| _(default)_ | Default slot for `<e-option>` children. |
 
 ## Properties
 
 | Property | Type     | Read-only | Description |
 | -------- | -------- | --------- | ----------- |
 | `value`  | `string` | no        |             |
+
+## `<e-option>`
+
+Single option entry inside an `<e-select>`.
+
+Acts as a data carrier; the parent renders the actual option row and hides
+this element. Changing its attributes after mount updates the rendered
+option — including moving `disabled` on or off it.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute  | Type      | Default | Description                                                                                                                                                                                                                                            |
+| ---------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `value`    | `string`  | —       | Option value emitted by the parent's `e-change` event. An option without the attribute carries `''` and is only ever selected once the parent's own `value` attribute is written — an unset parent selects nothing.                                    |
+| `label`    | `string`  | —       | Visible label. Falls back to text content.                                                                                                                                                                                                             |
+| `disabled` | `boolean` | —       | Makes this single option unselectable: it is skipped by arrow-key navigation and type-ahead, ignores clicks, and is exposed as `aria-disabled="true"`. Follows the library's boolean-attribute convention, so `disabled="false"` leaves it selectable. |

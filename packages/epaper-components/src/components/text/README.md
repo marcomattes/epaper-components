@@ -2,20 +2,25 @@
 
 # `<e-text>`
 
-<p><img alt="e-text screenshot" src="../__tests__/__screenshots__/typography-text--allkinds.png" width="480" /></p>
-
 Typography wrapper with semantic tag and visual kind selectors.
 
 Children are used as the text content.
+
+`align` is carried as `data-align` rather than as a class, because the kind
+modifier owns the whole `ink-text--` prefix: a second class under that
+prefix would be stripped the next time `kind` changes.
+
+Since v1.0.1.
 
 > Source: [text.ts](./text.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `kind` | `'body'\|'prose'\|'small'\|'mono'\|'label'` | `'body'` | Visual style. |
-| `as` | `'p'\|'span'\|'div'` | `'span'` | Wrapping element tag name. Changes to `as` after mount rebuild the wrapper. |
+| Attribute | Type                                                             | Default  | Description                                                                                                                                                                                                                                                                                                      |
+| --------- | ---------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`    | `'body'\|'prose'\|'small'\|'mono'\|'label'\|'caption'\|'strike'` | `'body'` | Visual style. `caption` is the small, muted figure/table caption size (`--ink-text-caption`); `strike` renders `line-through` for a superseded price or a withdrawn line item. @since v2.0.0 (`caption`, `strike`)                                                                                               |
+| `as`      | `'p'\|'span'\|'div'`                                             | `'span'` | Wrapping element tag name. Changes to `as` after mount rebuild the wrapper and carry its classes over. Other text-level elements (headings, `strong`, `em`, `small`, `code`, `blockquote`, `li`, …) are accepted too. Any other value is ignored: the mounted wrapper is kept, and at mount time `span` is used. |
+| `align`   | `'start'\|'center'\|'end'\|'justify'`                            | —        | Horizontal alignment, applied as `data-align` on the wrapper. Unknown values are ignored. @since v2.0.0                                                                                                                                                                                                          |
 
 ## Events
 

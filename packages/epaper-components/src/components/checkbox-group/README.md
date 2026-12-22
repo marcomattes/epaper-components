@@ -2,24 +2,41 @@
 
 # `<e-checkbox-group>`
 
-<p><img alt="e-checkbox-group screenshot" src="../__tests__/__screenshots__/inputs-checkboxgroup--allselected.png" width="480" /></p>
+<p><img alt="e-checkbox-group screenshot" src="../__tests__/__screenshots__/inputs-checkboxgroup-allselected-chromium-linux.png" width="480" /></p>
 
 Group of checkbox options sharing a single comma-separated value.
 
-Reads options from `<e-cbox-option>` children at connect time.
+Reads options from `<e-cbox-option>` children and keeps them live: the
+authored items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the rendered checkboxes whenever one is added,
+removed, reordered, relabelled or re-valued. Rows keep their DOM identity by
+position, and `checked` is always re-derived from the group's own `value` —
+the same source of truth an attribute-driven update already used — so an
+unrelated option changing never moves the current selection.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is first wired.
+`components.css` carries the `e-cbox-option { display: none; }` rule that
+states it; the inline style is what holds even where that stylesheet is not
+loaded.
+
 Form-associated: each selected option is appended to FormData under `name`.
+
+Since v1.0.1.
 
 > Source: [checkbox-group.ts](./checkbox-group.ts)
 
 ## Attributes
 
-| Attribute          | Type                       | Default      | Description                                               |
-| ------------------ | -------------------------- | ------------ | --------------------------------------------------------- |
-| `value`            | `string`                   | —            | Comma-separated list of selected option values. Reactive. |
-| `layout`           | `'horizontal'\|'vertical'` | `'vertical'` | Stacking direction. Reactive.                             |
-| `required`         | `boolean`                  | —            | Requires at least one selected option.                    |
-| `required-message` | `string`                   | —            | Message reported when no required option is selected.     |
-| `name`             | `string`                   | —            | Form field name. Required to participate in `FormData`.   |
+| Attribute          | Type                       | Default      | Description                                                                                                                                                                                                              |
+| ------------------ | -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `value`            | `string`                   | —            | Comma-separated list of selected option values. Reactive. An option whose own value contains a comma is recognised as a whole, so `value="Doe, J,b"` selects `Doe, J` and `b`.                                           |
+| `name`             | `string`                   | —            | Form field name. Required to participate in `FormData`. Reactive.                                                                                                                                                        |
+| `layout`           | `'horizontal'\|'vertical'` | `'vertical'` | Stacking direction. Reactive.                                                                                                                                                                                            |
+| `disabled`         | `boolean`                  | —            | Disables every option: none can be focused or toggled. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean`                  | —            | Requires at least one selected option.                                                                                                                                                                                   |
+| `required-message` | `string`                   | —            | Message reported when no required option is selected.                                                                                                                                                                    |
+| `default-value`    | `string`                   | —            | Same format as `value`. Selected at mount when `value` is absent, and restored by a form reset.                                                                                                                          |
 
 ## Events
 
@@ -29,10 +46,29 @@ Form-associated: each selected option is appended to FormData under `name`.
 
 ## Slots
 
-_None._
+| Slot        | Description                                  |
+| ----------- | -------------------------------------------- |
+| _(default)_ | Default slot for `<e-cbox-option>` children. |
 
 ## Properties
 
 | Property | Type     | Read-only | Description |
 | -------- | -------- | --------- | ----------- |
 | `value`  | `string` | no        |             |
+
+## `<e-cbox-option>`
+
+Single option entry inside an `<e-checkbox-group>`.
+
+Acts as a data carrier; the parent renders the actual checkbox and hides
+this element. Changing its attributes after mount updates the rendered row.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute  | Type      | Default | Description                                                                                                                                                                                     |
+| ---------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`    | `string`  | —       | Value contributed when this option is checked.                                                                                                                                                  |
+| `label`    | `string`  | —       | Visible label. Falls back to text content, then to `value`.                                                                                                                                     |
+| `disabled` | `boolean` | —       | Makes this single option untoggleable and unfocusable while the rest of the group stays usable. Follows the library's boolean-attribute convention, so `disabled="false"` leaves it toggleable. |

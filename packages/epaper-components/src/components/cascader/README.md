@@ -2,25 +2,32 @@
 
 # `<e-cascader>`
 
-<p><img alt="e-cascader screenshot" src="../__tests__/__screenshots__/inputs-cascader--drilldown.png" width="480" /></p>
+<p><img alt="e-cascader screenshot" src="../__tests__/__screenshots__/inputs-cascader-drilldown-chromium-linux.png" width="480" /></p>
 
 Multi-column cascading selector for hierarchical options.
 
 Form-associated: submits the current path joined with `,`.
 
+Since v1.0.1.
+
 > Source: [cascader.ts](./cascader.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default     | Description                                                                                                  |
-| ------------------ | --------- | ----------- | ------------------------------------------------------------------------------------------------------------ |
-| `value`            | `string`  | —           | Comma-separated value path (e.g. `a,b,c`).                                                                   |
-| `data`             | `string`  | `'[]'`      | JSON-encoded array of `{value, label, children?}` nodes. Canonical attribute, shared with `<e-tree-select>`. |
-| `options`          | `string`  | `'[]'`      | Legacy alias for `data`. When both are set, `data` wins.                                                     |
-| `placeholder`      | `string`  | `'Select…'` | Placeholder shown when no value is selected.                                                                 |
-| `required`         | `boolean` | —           | Requires a completed selection path.                                                                         |
-| `required-message` | `string`  | —           | Message reported when no required path is selected.                                                          |
-| `name`             | `string`  | —           | Form field name. Required to participate in `FormData`.                                                      |
+| Attribute          | Type      | Default     | Description                                                                                                                                                                                                                                                                                                |
+| ------------------ | --------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`            | `string`  | —           | Comma-separated value path (e.g. `a,b,c`).                                                                                                                                                                                                                                                                 |
+| `data`             | `string`  | `'[]'`      | JSON-encoded array of `{value, label, children?}` nodes. Canonical attribute, shared with `<e-tree-select>`.                                                                                                                                                                                               |
+| `options`          | `string`  | `'[]'`      | Legacy alias for `data`. When both are set, `data` wins.                                                                                                                                                                                                                                                   |
+| `placeholder`      | `string`  | `'Select…'` | Placeholder shown when no value is selected.                                                                                                                                                                                                                                                               |
+| `disabled`         | `boolean` | —           | Disables interaction: the trigger leaves the tab flow, the column menu cannot open (and closes if it is open) and no item can be picked. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean` | —           | Requires a completed selection path.                                                                                                                                                                                                                                                                       |
+| `required-message` | `string`  | —           | Message reported when no required path is selected.                                                                                                                                                                                                                                                        |
+| `default-value`    | `string`  | —           | Value path selected initially. Applied at mount when `value` is absent (since v2.1.0), and restored by a form reset.                                                                                                                                                                                       |
+| `name`             | `string`  | —           | Form field name. Required to participate in `FormData`.                                                                                                                                                                                                                                                    |
+| `aria-label`       | `string`  | —           | Accessible name, forwarded to the trigger. (since v2.1.0)                                                                                                                                                                                                                                                  |
+| `aria-labelledby`  | `string`  | —           | Ids naming the control, forwarded like `aria-label`. (since v2.1.0)                                                                                                                                                                                                                                        |
+| `aria-describedby` | `string`  | —           | Ids describing the control, forwarded to the trigger. (since v2.1.0)                                                                                                                                                                                                                                       |
 
 ## Events
 
@@ -35,6 +42,8 @@ _None._
 
 ## Properties
 
-| Property | Type     | Read-only | Description |
-| -------- | -------- | --------- | ----------- |
-| `value`  | `string` | no        |             |
+| Property  | Type               | Read-only | Description                                                                                                                                                                                                              |
+| --------- | ------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `data`    | `CascaderOption[]` | no        | Option tree as objects (since v2.1.0). Assign an array of `{value, label, children?}` nodes or a JSON string; it is reflected to the `data` attribute. Mutating the returned array does not re-render — assign it again. |
+| `options` | `CascaderOption[]` | no        | Legacy alias of `data`, reflected to the `options` attribute (since v2.1.0). `data` wins when both are set.                                                                                                              |
+| `value`   | `string`           | no        |                                                                                                                                                                                                                          |

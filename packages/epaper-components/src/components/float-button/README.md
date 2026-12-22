@@ -2,19 +2,21 @@
 
 # `<e-float-button>`
 
-<p><img alt="e-float-button screenshot" src="../__tests__/__screenshots__/composite-floatbutton--default.png" width="480" /></p>
+<p><img alt="e-float-button screenshot" src="../__tests__/__screenshots__/composite-floatbutton-default-chromium-linux.png" width="480" /></p>
 
 Standalone floating action button.
+
+Since v1.0.1.
 
 > Source: [float-button.ts](./float-button.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `icon` | `string` | `'plus'` | Icon name rendered inside the button. |
-| `label` | `string` | — | Accessible label. Falls back to the icon name. |
-| `primary` | `boolean` | `true` | Primary visual treatment. Set `primary="false"` for the secondary variant. |
+| Attribute | Type      | Default  | Description                                                                                                    |
+| --------- | --------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `icon`    | `string`  | `'plus'` | Icon name rendered inside the button.                                                                          |
+| `label`   | `string`  | —        | Accessible label. Falls back to the icon name whenever it is absent or empty, so the button always has a name. |
+| `primary` | `boolean` | `true`   | Primary visual treatment. Set `primary="false"` for the secondary variant.                                     |
 
 ## Events
 
@@ -23,3 +25,37 @@ _None._
 ## Slots
 
 _None._
+
+## `<e-float-button-group>`
+
+Cluster of floating action buttons rendered from `<e-fab-item>` children.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute     | Type                       | Default      | Description         |
+| ------------- | -------------------------- | ------------ | ------------------- |
+| `orientation` | `'horizontal'\|'vertical'` | `'vertical'` | Stacking direction. |
+
+### Events
+
+| Event      | Detail                                        | Description                             |
+| ---------- | --------------------------------------------- | --------------------------------------- |
+| `e-select` | `CustomEvent<{index: number, value: string}>` | Fired when a group action is activated. |
+
+## `<e-fab-item>`
+
+Single action entry inside an `<e-float-button-group>`.
+
+Acts as a data carrier; the parent renders the actual button.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default  | Description                                           |
+| --------- | -------- | -------- | ----------------------------------------------------- |
+| `icon`    | `string` | `'plus'` | Icon name.                                            |
+| `label`   | `string` | —        | Accessible label.                                     |
+| `value`   | `string` | —        | Value emitted by the parent group's `e-select` event. |

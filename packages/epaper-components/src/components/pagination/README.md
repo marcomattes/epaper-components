@@ -2,24 +2,34 @@
 
 # `<e-pagination>`
 
-<p><img alt="e-pagination screenshot" src="../__tests__/__screenshots__/navigation-pagination--firstpage.png" width="480" /></p>
+<p><img alt="e-pagination screenshot" src="../__tests__/__screenshots__/navigation-pagination-firstpage-chromium-linux.png" width="480" /></p>
 
 Page navigator with previous/next buttons and ellipsized page numbers.
+
+The two control labels resolve per instance first (`prev-label` /
+`next-label`), then from the locale string table, so a German pager reads
+"Zurück" / "Weiter" without a wrapper component.
+
+Since v1.0.1.
 
 > Source: [pagination.ts](./pagination.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `current` | `number` | `1` | Current page (1-indexed). Reflected on user navigation. |
-| `total` | `number` | `1` | Total number of pages. |
-| `sibling-count` | `number` | `1` | Number of sibling pages shown around the current page. |
+| Attribute       | Type      | Default | Description                                                                                                                     |
+| --------------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `current`       | `number`  | `1`     | Current page (1-indexed). Reflected on user navigation.                                                                         |
+| `total`         | `number`  | `1`     | Total number of pages.                                                                                                          |
+| `sibling-count` | `number`  | `1`     | Number of sibling pages shown around the current page.                                                                          |
+| `prev-label`    | `string`  | —       | Accessible name of the previous-page button, overriding the locale table. (since v2.0.0)                                        |
+| `next-label`    | `string`  | —       | Accessible name of the next-page button, overriding the locale table. (since v2.0.0)                                            |
+| `show-summary`  | `boolean` | —       | Appends a "Page X of Y" summary after the pager. (since v2.0.0)                                                                 |
+| `locale`        | `string`  | —       | BCP-47 tag for the control labels and the summary. Falls back to the nearest `lang`, then the document language. (since v2.0.0) |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                         | Description                                                                           |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------- |
 | `e-change` | `CustomEvent<{value: number}>` | Fired when the user navigates to a different page. `value` is the new 1-indexed page. |
 
 ## Slots

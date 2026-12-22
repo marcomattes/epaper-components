@@ -2,7 +2,7 @@
 
 # `<e-watermark>`
 
-<p><img alt="e-watermark screenshot" src="../__tests__/__screenshots__/layout-watermark--confidential.png" width="480" /></p>
+<p><img alt="e-watermark screenshot" src="../__tests__/__screenshots__/layout-watermark-confidential-chromium-linux.png" width="480" /></p>
 
 Repeating background watermark for the host's content area.
 
@@ -11,18 +11,27 @@ for ownership/draft labels on printable e-paper layouts. The pattern is
 a single SVG `<text>` element repeated via CSS `background-image`, which
 means it scales sharply on Kaleido panels without dithering.
 
+The tile is a data-URI SVG, an isolated document: it inherits neither
+`currentColor` nor a custom property from the host. The ink color is
+therefore resolved here, at render time, from `--ink-fg` (falling back to
+the computed text color) so the watermark follows a theme pack instead of
+staying black on an inverted panel.
+
+Since v1.0.1.
+
 > Source: [watermark.ts](./watermark.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `content` | `string` | — | Text to render on the watermark layer. |
-| `font-size` | `number` | `16` | SVG font size in pixels. |
-| `gap-x` | `number` | `120` | Horizontal tile size. |
-| `gap-y` | `number` | `80` | Vertical tile size. |
-| `rotate` | `number` | `-22` | Rotation of the text in degrees. |
-| `opacity` | `number` | `0.18` | Watermark opacity, 0 to 1. |
+| Attribute   | Type     | Default | Description                                                                                                                                                                                          |
+| ----------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content`   | `string` | —       | Text to render on the watermark layer. Empty or absent leaves the layer blank. A newline — real or written as `\n` — starts a further line; lines are centred as a block. @since v2.0.0 (multi-line) |
+| `color`     | `string` | —       | Explicit ink color. Defaults to the resolved `--ink-fg`. @since v2.0.0                                                                                                                               |
+| `font-size` | `number` | `16`    | SVG font size in pixels.                                                                                                                                                                             |
+| `gap-x`     | `number` | `120`   | Horizontal tile size.                                                                                                                                                                                |
+| `gap-y`     | `number` | `80`    | Vertical tile size.                                                                                                                                                                                  |
+| `rotate`    | `number` | `-22`   | Rotation of the text in degrees.                                                                                                                                                                     |
+| `opacity`   | `number` | `0.18`  | Watermark opacity, 0 to 1.                                                                                                                                                                           |
 
 ## Events
 
@@ -30,6 +39,6 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                                 |
+| ----------- | ------------------------------------------- |
 | _(default)_ | Content rendered above the watermark layer. |

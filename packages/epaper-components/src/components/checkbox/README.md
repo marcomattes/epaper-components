@@ -2,26 +2,29 @@
 
 # `<e-checkbox>`
 
-<p><img alt="e-checkbox screenshot" src="../__tests__/__screenshots__/inputs-checkbox--attributechanges.png" width="480" /></p>
+<p><img alt="e-checkbox screenshot" src="../__tests__/__screenshots__/inputs-checkbox-attributechanges-chromium-linux.png" width="480" /></p>
 
 Single checkbox with an optional inline label.
 
 Form-associated: submits its `value` (defaults to `"on"`) when checked,
 matching native `<input type="checkbox">` behaviour.
 
+Since v1.0.1.
+
 > Source: [checkbox.ts](./checkbox.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default | Description                                                           |
-| ------------------ | --------- | ------- | --------------------------------------------------------------------- |
-| `checked`          | `boolean` | —       | Whether the box is checked. Reflected to the attribute on user input. |
-| `label`            | `string`  | —       | Inline text label rendered next to the box.                           |
-| `disabled`         | `boolean` | —       | Disables interaction.                                                 |
-| `value`            | `string`  | `'on'`  | Submitted value when checked.                                         |
-| `required`         | `boolean` | —       | Requires the checkbox to be checked.                                  |
-| `required-message` | `string`  | —       | Message reported when the required checkbox is unchecked.             |
-| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.               |
+| Attribute          | Type      | Default | Description                                                                                                                        |
+| ------------------ | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `checked`          | `boolean` | —       | Whether the box is checked. Reflected to the attribute on user input.                                                              |
+| `label`            | `string`  | —       | Inline text label rendered next to the box.                                                                                        |
+| `disabled`         | `boolean` | —       | Disables interaction. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. |
+| `value`            | `string`  | `'on'`  | Submitted value when checked.                                                                                                      |
+| `required`         | `boolean` | —       | Requires the checkbox to be checked.                                                                                               |
+| `required-message` | `string`  | —       | Message reported when the required checkbox is unchecked.                                                                          |
+| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                                            |
+| `default-checked`  | `boolean` | —       | Initial state used when `checked` is not set, and the state restored by a form reset.                                              |
 
 ## Events
 

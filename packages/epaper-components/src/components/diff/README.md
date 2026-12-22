@@ -2,23 +2,28 @@
 
 # `<e-diff>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-diff screenshot" src="../__tests__/__screenshots__/display-diff-changed-chromium-linux.png" width="480" /></p>
 
 Side-by-side previous and current values with a non-color change cue.
+
+Both states remain visible so a reader never has to infer meaning from
+color, opacity or transient animation.
+
+Since v1.1.0.
 
 > Source: [diff.ts](./diff.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `before` | `string` | — | Previous value. |
-| `after` | `string` | — | Current value. |
-| `label` | `string` | — | Accessible comparison label. |
-| `before-label` | `string` | `'Previous'` | Heading for the previous value. |
-| `after-label` | `string` | `'Current'` | Heading for the current value. |
-| `layout` | `'inline'\|'stacked'` | `'inline'` | Comparison layout. |
-| `empty-text` | `string` | `'—'` | Placeholder for a missing value. |
+| Attribute      | Type                  | Default      | Description                      |
+| -------------- | --------------------- | ------------ | -------------------------------- |
+| `before`       | `string`              | —            | Previous value.                  |
+| `after`        | `string`              | —            | Current value.                   |
+| `label`        | `string`              | —            | Accessible comparison label.     |
+| `before-label` | `string`              | `'Previous'` | Heading for the previous value.  |
+| `after-label`  | `string`              | `'Current'`  | Heading for the current value.   |
+| `layout`       | `'inline'\|'stacked'` | `'inline'`   | Comparison layout.               |
+| `empty-text`   | `string`              | `'—'`        | Placeholder for a missing value. |
 
 ## Events
 

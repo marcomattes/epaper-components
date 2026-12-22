@@ -2,25 +2,42 @@
 
 # `<e-menu>`
 
-<p><img alt="e-menu screenshot" src="../__tests__/__screenshots__/navigation-menu--clicktoselect.png" width="480" /></p>
+<p><img alt="e-menu screenshot" src="../__tests__/__screenshots__/navigation-menu-clicktoselect-chromium-linux.png" width="480" /></p>
 
 Hierarchical navigation menu rendered from `<e-menu-item>` children.
+
+Since v1.0.1.
 
 > Source: [menu.ts](./menu.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `mode` | `'horizontal'\|'vertical'` | `'vertical'` | Menu orientation. Reactive. |
-| `value` | `string` | — | Currently active item value. Reactive. |
+| Attribute | Type                       | Default      | Description                            |
+| --------- | -------------------------- | ------------ | -------------------------------------- |
+| `mode`    | `'horizontal'\|'vertical'` | `'vertical'` | Menu orientation. Reactive.            |
+| `value`   | `string`                   | —            | Currently active item value. Reactive. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                         | Description                                |
+| ---------- | ------------------------------ | ------------------------------------------ |
 | `e-change` | `CustomEvent<{value: string}>` | Fired when the user activates a leaf item. |
 
 ## Slots
 
 _None._
+
+## `<e-menu-item>`
+
+Single entry inside an `<e-menu>`. Can nest further `<e-menu-item>` children.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                                          |
+| --------- | -------- | ------- | ---------------------------------------------------- |
+| `value`   | `string` | —       | Identifier emitted by the parent's `e-change` event. |
+| `label`   | `string` | —       | Visible label.                                       |
+| `icon`    | `string` | —       | Icon name displayed before the label.                |
+| `badge`   | `string` | —       | Badge text shown trailing the label.                 |

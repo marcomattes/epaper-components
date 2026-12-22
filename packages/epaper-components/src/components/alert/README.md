@@ -2,7 +2,7 @@
 
 # `<e-alert>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-alert screenshot" src="../__tests__/__screenshots__/feedback-alert-allvariants-chromium-linux.png" width="480" /></p>
 
 Inline status banner for a message attached to a region of the page.
 
@@ -12,29 +12,31 @@ refreshes. Severity is carried by an icon, a border weight and — for
 `error` — a hatch fill, never by color alone, so the banner still reads on a
 grayscale panel.
 
-Use `<e-result>` instead when the message *is* the page rather than a note
+Use `<e-result>` instead when the message _is_ the page rather than a note
 inside it.
+
+Since v1.1.0.
 
 > Source: [alert.ts](./alert.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `variant` | `'info'\|'success'\|'warning'\|'error'` | `'info'` | Severity preset; controls icon and border treatment. |
-| `heading` | `string` | — | Bold leading line. Omit for a single-line banner. |
-| `closable` | `boolean` | — | Renders a dismiss button. |
-| `no-icon` | `boolean` | — | Suppresses the leading status icon. |
+| Attribute  | Type                                    | Default  | Description                                                                                                                                                             |
+| ---------- | --------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `variant`  | `'info'\|'success'\|'warning'\|'error'` | `'info'` | Severity preset; controls icon and border treatment. Since v2.0.0 the icons are `info`, `check`, `warning` and `error` — previously `doc`, `check`, `bell` and `close`. |
+| `heading`  | `string`                                | —        | Bold leading line. Omit for a single-line banner.                                                                                                                       |
+| `closable` | `boolean`                               | —        | Renders a dismiss button.                                                                                                                                               |
+| `no-icon`  | `boolean`                               | —        | Suppresses the leading status icon.                                                                                                                                     |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event     | Detail                         | Description                                                                                                                                                                                       |
+| --------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `e-close` | `CustomEvent<{value: string}>` | Fired when the dismiss button is activated. `value` is the heading, or the banner's text when there is none. The host sets `hidden` on itself; remove it from the DOM if it should not come back. |
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
-| _(default)_ | Body text of the banner. |
-| `action` | Trailing action area (typically one `<e-button>` or `<e-link>`). |
+| Slot        | Description                                                      |
+| ----------- | ---------------------------------------------------------------- |
+| _(default)_ | Body text of the banner.                                         |
+| `action`    | Trailing action area (typically one `<e-button>` or `<e-link>`). |

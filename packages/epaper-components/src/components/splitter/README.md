@@ -2,20 +2,22 @@
 
 # `<e-splitter>`
 
-<p><img alt="e-splitter screenshot" src="../__tests__/__screenshots__/layout-splitter--horizontal.png" width="480" /></p>
+<p><img alt="e-splitter screenshot" src="../__tests__/__screenshots__/layout-splitter-horizontal-chromium-linux.png" width="480" /></p>
 
-Two-pane resizable splitter with mouse and keyboard support.
+Two-pane resizable splitter with pointer and keyboard support.
+
+Since v1.0.1.
 
 > Source: [splitter.ts](./splitter.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
+| Attribute     | Type                       | Default        | Description                                                                   |
+| ------------- | -------------------------- | -------------- | ----------------------------------------------------------------------------- |
 | `orientation` | `'horizontal'\|'vertical'` | `'horizontal'` | Layout direction. Horizontal places panes side by side; vertical stacks them. |
-| `initial` | `number` | `50` | Initial size of pane `a` as a percentage. |
-| `min` | `number` | `15` | Minimum percentage for pane `a`. |
-| `max` | `number` | `85` | Maximum percentage for pane `a`. |
+| `initial`     | `number`                   | `50`           | Initial size of pane `a` as a percentage.                                     |
+| `min`         | `number`                   | `15`           | Minimum percentage for pane `a`.                                              |
+| `max`         | `number`                   | `85`           | Maximum percentage for pane `a`.                                              |
 
 ## Events
 
@@ -23,7 +25,7 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
-| `a` | Content for the first pane. |
-| `b` | Content for the second pane. |
+| Slot | Description                  |
+| ---- | ---------------------------- |
+| `a`  | Content for the first pane.  |
+| `b`  | Content for the second pane. |

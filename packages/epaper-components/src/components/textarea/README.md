@@ -2,11 +2,18 @@
 
 # `<e-textarea>`
 
-<p><img alt="e-textarea screenshot" src="../__tests__/__screenshots__/inputs-textarea--attributechanges.png" width="480" /></p>
+<p><img alt="e-textarea screenshot" src="../__tests__/__screenshots__/inputs-textarea-attributechanges-chromium-linux.png" width="480" /></p>
 
-Multi-line text input with error and disabled states.
+Multi-line text input with label, hint, row sizing and error states.
 
 Form-associated: participates in `<form>` submission and FormData.
+
+`label` and `hint` mirror `<e-input>`'s markup exactly (`.ink-label`
+/ `.ink-hint`), so a form built from both controls stays visually uniform.
+Height is authored with `rows`; without it the control keeps its historic
+`min-height: 96px`.
+
+Since v1.0.1.
 
 > Source: [textarea.ts](./textarea.ts)
 
@@ -17,14 +24,21 @@ Form-associated: participates in `<form>` submission and FormData.
 | `value`            | `string`  | —       | Current value.                                                                                                                                      |
 | `error`            | `boolean` | —       | Marks the textarea as invalid. Sets `aria-invalid="true"` and a custom `ElementInternals` validity error so `form.checkValidity()` returns `false`. |
 | `error-message`    | `string`  | —       | Message reported to `ElementInternals.setValidity` when `error` is set. Defaults to "Invalid value.".                                               |
-| `disabled`         | `boolean` | —       | Disables interaction.                                                                                                                               |
+| `disabled`         | `boolean` | —       | Disables interaction. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables.                  |
 | `readonly`         | `boolean` | —       | Renders as a non-editable read-only textarea. Still submitted with the form.                                                                        |
 | `aria-label`       | —         | —       |                                                                                                                                                     |
 | `placeholder`      | `string`  | —       | Native placeholder text.                                                                                                                            |
+| `label`            | `string`  | —       | Label rendered above the textarea. @since v2.0.0                                                                                                    |
+| `hint`             | `string`  | —       | Helper text rendered below the textarea. @since v2.0.0                                                                                              |
+| `rows`             | `number`  | —       | Visible text rows. Replaces the default `min-height: 96px` sizing. Values below 1 and non-integers are ignored. @since v2.0.0                       |
 | `required`         | `boolean` | —       | Requires a non-empty value for form validation.                                                                                                     |
 | `required-message` | `string`  | —       | Overrides the native message reported when `required` is not satisfied.                                                                             |
 | `minlength`        | `number`  | —       | Minimum text length.                                                                                                                                |
-| `maxlength`        | `number`  | —       | Maximum text length.                                                                                                                                |
+| `maxlength`        | `number`  | —       | Maximum text length. Setting it also renders a `current / max` character counter below the control. @since v2.0.0                                   |
+| `autocomplete`     | `string`  | —       | Forwarded to the native `autocomplete` attribute.                                                                                                   |
+| `inputmode`        | `string`  | —       | Forwarded to the native `inputmode` attribute (virtual keyboard layout).                                                                            |
+| `enterkeyhint`     | `string`  | —       | Forwarded to the native `enterkeyhint` attribute.                                                                                                   |
+| `spellcheck`       | `string`  | —       | Forwarded to the native `spellcheck` attribute.                                                                                                     |
 | `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                                                             |
 
 ## Events

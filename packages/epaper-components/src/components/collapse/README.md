@@ -2,11 +2,13 @@
 
 # `<e-collapse>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-collapse screenshot" src="../__tests__/__screenshots__/display-collapse-accordion-chromium-linux.png" width="480" /></p>
 
 Stack of expandable sections built on native `<details>`/`<summary>`.
 
-Reads its panels from child `<e-collapse-panel>` elements at connect time.
+Reads its panels from child `<e-collapse-panel>` elements, which stay in the
+light DOM (hidden) as the component's source of truth, so a panel added,
+retitled or removed after mount renders without re-mounting the collapse.
 Expanding a section mutates one `open` attribute, so the EPDC repaints only
 the section that changed instead of reflowing the page — which is what makes
 a collapse a better fit than a scrolling wall of text on e-paper.
@@ -14,29 +16,57 @@ a collapse a better fit than a scrolling wall of text on e-paper.
 Disclosure state lives on the native element, so keyboard support, the
 accessible name and find-in-page all come from the browser.
 
+Since v1.1.0.
+
 > Source: [collapse.ts](./collapse.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `accordion` | `boolean` | — | Allows only one open panel at a time; opening one closes the rest. |
-| `default-open` | `string` | — | Comma-separated panel keys open on first render. A panel's own `open` attribute has the same effect. |
+| Attribute      | Type      | Default | Description                                                                                          |
+| -------------- | --------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `accordion`    | `boolean` | —       | Allows only one open panel at a time; opening one closes the rest.                                   |
+| `default-open` | `string`  | —       | Comma-separated panel keys open on first render. A panel's own `open` attribute has the same effect. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                           | Description                                                                                        |
+| ---------- | -------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `e-change` | `CustomEvent<{value: string[]}>` | Fired when a panel opens or closes. `value` lists the keys of every open panel, in document order. |
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                                     |
+| ----------- | ----------------------------------------------- |
 | _(default)_ | Default slot for `<e-collapse-panel>` children. |
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `value` | `string[]` | no | Open exactly the given keys, closing every other panel. Emits nothing.  In `accordion` mode only the first key that matches a panel is opened — the public API must not be able to produce a state the mode forbids and that no user interaction could have reached. |
+| Property | Type       | Read-only | Description                                                                                                                                                                                                                                                         |
+| -------- | ---------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`  | `string[]` | no        | Open exactly the given keys, closing every other panel. Emits nothing. In `accordion` mode only the first key that matches a panel is opened — the public API must not be able to produce a state the mode forbids and that no user interaction could have reached. |
+
+## `<e-collapse-panel>`
+
+Single section inside an `<e-collapse>`.
+
+Acts as a data carrier; the parent renders the actual `<details>` panel and
+clones this element's children into the panel body. The carrier stays in the
+light DOM, hidden, so later edits to it re-render the panel.
+
+Since v1.1.0.
+
+### Attributes
+
+| Attribute  | Type      | Default | Description                                                                                                                                 |
+| ---------- | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`      | `string`  | —       | Identifier reported in `e-change` and matched by the parent's `default-open`. Defaults to the 1-based panel position.                       |
+| `value`    | `string`  | —       | Alias for `key`, for frameworks that reserve that name: React never forwards `key` to the DOM. `key` wins when both are set. (since v2.1.0) |
+| `heading`  | `string`  | —       | Summary line, always visible.                                                                                                               |
+| `open`     | `boolean` | —       | Renders the panel expanded on first render.                                                                                                 |
+| `disabled` | `boolean` | —       | Prevents the panel from being toggled.                                                                                                      |
+
+### Slots
+
+| Slot        | Description                      |
+| ----------- | -------------------------------- |
+| _(default)_ | Default slot for the panel body. |

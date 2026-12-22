@@ -2,21 +2,24 @@
 
 # `<e-empty>`
 
-<p><img alt="e-empty screenshot" src="../__tests__/__screenshots__/display-empty--default.png" width="480" /></p>
+<p><img alt="e-empty screenshot" src="../__tests__/__screenshots__/display-empty-default-chromium-linux.png" width="480" /></p>
 
 Empty-state placeholder with optional icon, title, description and action.
 
-Used when a list, table, or section has no content to display.
+Used when a list, table, or section has no content to display. The rendered root
+carries `data-has-desc` whenever a description is present.
+
+Since v1.0.1.
 
 > Source: [empty.ts](./empty.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `icon` | `string` | `'doc'` | Icon name from the EPaper icon set. |
-| `title` | `string` | `'No data'` | Short headline. |
-| `description` | `string` | — | Optional supporting text. |
+| Attribute     | Type     | Default | Description                                                          |
+| ------------- | -------- | ------- | -------------------------------------------------------------------- |
+| `icon`        | `string` | `'doc'` | Icon name from the EPaper icon set.                                  |
+| `title`       | `string` | —       | Short headline. Defaults to the string table's `noData` ("No data"). |
+| `description` | `string` | —       | Optional supporting text.                                            |
 
 ## Events
 
@@ -24,6 +27,6 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot     | Description                                   |
+| -------- | --------------------------------------------- |
 | `action` | Trailing action area (e.g. a primary button). |

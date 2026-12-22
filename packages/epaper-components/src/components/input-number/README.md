@@ -2,34 +2,37 @@
 
 # `<e-input-number>`
 
-<p><img alt="e-input-number screenshot" src="../__tests__/__screenshots__/inputs-inputnumber--decimal.png" width="480" /></p>
+<p><img alt="e-input-number screenshot" src="../__tests__/__screenshots__/inputs-inputnumber-decimal-chromium-linux.png" width="480" /></p>
 
 Numeric input with increment/decrement buttons.
 
 Form-associated: the value is submitted as a string (matching the behaviour
 of `<input type="number">`). Step buttons support press-and-hold to repeat.
 
+Since v1.0.1.
+
 > Source: [input-number.ts](./input-number.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default | Description                                                        |
-| ------------------ | --------- | ------- | ------------------------------------------------------------------ |
-| `value`            | `string`  | —       | Current numeric value as a string.                                 |
-| `min`              | `string`  | —       | Lower bound (inclusive).                                           |
-| `max`              | `string`  | —       | Upper bound (inclusive).                                           |
-| `step`             | `string`  | `'1'`   | Step size for the buttons and native input.                        |
-| `aria-label`       | —         | —       |                                                                    |
-| `required`         | `boolean` | —       | Requires a numeric value.                                          |
-| `required-message` | `string`  | —       | Overrides the native message reported for an empty required value. |
-| `default-value`    | `string`  | —       | Initial value used by `formResetCallback`.                         |
-| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.            |
+| Attribute          | Type      | Default | Description                                                                                                                                                                                                                                                                                   |
+| ------------------ | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`            | `string`  | —       | Current numeric value as a string.                                                                                                                                                                                                                                                            |
+| `min`              | `string`  | —       | Lower bound (inclusive).                                                                                                                                                                                                                                                                      |
+| `max`              | `string`  | —       | Upper bound (inclusive).                                                                                                                                                                                                                                                                      |
+| `step`             | `string`  | `'1'`   | Step size for the buttons and native input.                                                                                                                                                                                                                                                   |
+| `aria-label`       | —         | —       |                                                                                                                                                                                                                                                                                               |
+| `disabled`         | `boolean` | —       | Disables interaction: the field and both step buttons leave the tab flow and no click, hold or keystroke changes the value. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean` | —       | Requires a numeric value. `required="false"` counts as absent.                                                                                                                                                                                                                                |
+| `required-message` | `string`  | —       | Overrides the native message reported for an empty required value.                                                                                                                                                                                                                            |
+| `default-value`    | `string`  | —       | Initial value used when the form is reset.                                                                                                                                                                                                                                                    |
+| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                                                                                                                                                                                                       |
 
 ## Events
 
-| Event      | Detail                         | Description                                                |
-| ---------- | ------------------------------ | ---------------------------------------------------------- |
-| `e-change` | `CustomEvent<{value: number}>` | Fired when the value changes via buttons or native commit. |
+| Event      | Detail                         | Description                                                                                                                              |
+| ---------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `e-change` | `CustomEvent<{value: number}>` | Fired when the value changes via buttons or native commit. `value` is `NaN` when the field was emptied, like the native `valueAsNumber`. |
 
 ## Slots
 

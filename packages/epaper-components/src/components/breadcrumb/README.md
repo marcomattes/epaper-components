@@ -2,17 +2,31 @@
 
 # `<e-breadcrumb>`
 
-<p><img alt="e-breadcrumb screenshot" src="../__tests__/__screenshots__/navigation-breadcrumb--arrowseparator.png" width="480" /></p>
+<p><img alt="e-breadcrumb screenshot" src="../__tests__/__screenshots__/navigation-breadcrumb-arrowseparator-chromium-linux.png" width="480" /></p>
 
 Hierarchical navigation trail rendered from `<e-breadcrumb-item>` children.
+
+The authored items stay in the light DOM as the source of truth and a
+`MutationObserver` re-syncs the rendered `<nav>` whenever one is added,
+removed, relabelled or re-pointed. Nodes that keep their role (link, plain
+span, current page, separator) keep their DOM identity — only text and
+`href` are patched.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is first wired.
+`components.css` carries the `e-breadcrumb-item { display: none; }` rule
+that states it; the inline style is what holds even where that stylesheet is
+not loaded.
+
+Since v1.0.1.
 
 > Source: [breadcrumb.ts](./breadcrumb.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `separator` | `string` | `'/'` | Glyph rendered between entries. |
+| Attribute   | Type     | Default | Description                     |
+| ----------- | -------- | ------- | ------------------------------- |
+| `separator` | `string` | `'/'`   | Glyph rendered between entries. |
 
 ## Events
 
@@ -20,4 +34,23 @@ _None._
 
 ## Slots
 
-_None._
+| Slot        | Description                                      |
+| ----------- | ------------------------------------------------ |
+| _(default)_ | Default slot for `<e-breadcrumb-item>` children. |
+
+## `<e-breadcrumb-item>`
+
+Single trail entry inside an `<e-breadcrumb>`.
+
+Acts as a data carrier; the parent renders the actual link or current page
+marker and hides this element. Changing its attributes or text after mount
+updates the rendered trail.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                                                                                                                                                                                   |
+| --------- | -------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `href`    | `string` | —       | Optional link target. The last item should omit `href` so it renders as the current page. With a script-capable scheme (`javascript:`, `vbscript:`, `data:`) the entry renders as plain text. |
+| `title`   | `string` | —       | Visible label. Falls back to text content when omitted.                                                                                                                                       |

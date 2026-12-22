@@ -2,17 +2,19 @@
 
 # `<e-kaleido>`
 
-<p><img alt="e-kaleido screenshot" src="../__tests__/__screenshots__/display-kaleido--allcolors.png" width="480" /></p>
+<p><img alt="e-kaleido screenshot" src="../__tests__/__screenshots__/display-kaleido-allcolors-chromium-linux.png" width="480" /></p>
 
 Color palette swatches with Bayer-dithered preview canvases.
+
+Since v1.0.1.
 
 > Source: [kaleido.ts](./kaleido.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `cell` | `number` | `3` | Pixel size of a single dither cell. Smaller values produce a finer pattern. |
+| Attribute | Type     | Default | Description                                                                                                        |
+| --------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------ |
+| `cell`    | `number` | `3`     | Pixel size of a single dither cell, clamped to 1..88 (the swatch is 88px). Smaller values produce a finer pattern. |
 
 ## Events
 

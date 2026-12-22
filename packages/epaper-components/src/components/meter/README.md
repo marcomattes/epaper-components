@@ -2,29 +2,41 @@
 
 # `<e-meter>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-meter screenshot" src="../__tests__/__screenshots__/display-meter-high-chromium-linux.png" width="480" /></p>
 
 Discrete, non-animated meter for bounded measurements.
+
+Unlike progress, a meter represents a measurement inside a known range.
+Threshold bands use labels and hatch patterns rather than color alone, and
+the band words come from the locale string table.
+
+Crossing a threshold fires `e-change`, so a host can raise an alarm without
+re-deriving the band from `value` on every repaint.
+
+Since v1.1.0.
 
 > Source: [meter.ts](./meter.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | `0` | Current measurement. |
-| `min` | `number` | `0` | Lower bound. |
-| `max` | `number` | `100` | Upper bound. |
-| `segments` | `number` | `10` | Number of discrete scale segments (1..100). |
-| `low` | `number` | — | Values below this threshold use the low band. |
-| `high` | `number` | — | Values above this threshold use the high band. |
-| `label` | `string` | — | Visible and accessible measurement label. |
-| `unit` | `string` | — | Unit appended to the visible and accessible value. |
-| `hide-value` | `boolean` | — | Hides the visible value while retaining meter semantics. |
+| Attribute    | Type      | Default | Description                                                                                                                 |
+| ------------ | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `value`      | `number`  | `0`     | Current measurement.                                                                                                        |
+| `min`        | `number`  | `0`     | Lower bound.                                                                                                                |
+| `max`        | `number`  | `100`   | Upper bound.                                                                                                                |
+| `segments`   | `number`  | `10`    | Number of discrete scale segments (1..100).                                                                                 |
+| `low`        | `number`  | —       | Values below this threshold use the low band.                                                                               |
+| `high`       | `number`  | —       | Values above this threshold use the high band.                                                                              |
+| `label`      | `string`  | —       | Visible and accessible measurement label.                                                                                   |
+| `unit`       | `string`  | —       | Unit appended to the visible and accessible value.                                                                          |
+| `hide-value` | `boolean` | —       | Hides the visible value while retaining meter semantics.                                                                    |
+| `locale`     | `string`  | —       | BCP-47 tag for the band words and the reading. Falls back to the nearest `lang`, then the document language. (since v2.0.0) |
 
 ## Events
 
-_None._
+| Event      | Detail                                                        | Description                                                                                                            |
+| ---------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `e-change` | `CustomEvent<{value: number, band: 'low'\|'normal'\|'high'}>` | Fired when the clamped value moves into a different threshold band. Never fired for the initial render. (since v2.0.0) |
 
 ## Slots
 

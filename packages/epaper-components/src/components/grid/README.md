@@ -2,18 +2,20 @@
 
 # `<e-grid>`
 
-<p><img alt="e-grid screenshot" src="../__tests__/__screenshots__/layout-grid--stringvalues.png" width="480" /></p>
+<p><img alt="e-grid screenshot" src="../__tests__/__screenshots__/layout-grid-stringvalues-chromium-linux.png" width="480" /></p>
 
 CSS grid container with attribute-driven columns and gap.
+
+Since v1.0.1.
 
 > Source: [grid.ts](./grid.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `cols` | `string` | `'12'` | Number of equal columns or a raw `grid-template-columns` value. |
-| `gap` | `string` | `'0'` | `gap` value. Bare numbers are treated as pixels. |
+| Attribute | Type     | Default | Description                                                     |
+| --------- | -------- | ------- | --------------------------------------------------------------- |
+| `cols`    | `string` | `'12'`  | Number of equal columns or a raw `grid-template-columns` value. |
+| `gap`     | `string` | `'0'`   | `gap` value. Bare numbers are treated as pixels.                |
 
 ## Events
 
@@ -22,3 +24,16 @@ _None._
 ## Slots
 
 _None._
+
+## `<e-grid-item>`
+
+Single cell inside an `<e-grid>` with explicit column or row span.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                          |
+| --------- | -------- | ------- | ------------------------------------ |
+| `col`     | `string` | —       | `grid-column` value (e.g. `span 6`). |
+| `row`     | `string` | —       | `grid-row` value.                    |

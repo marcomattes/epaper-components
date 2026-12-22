@@ -2,24 +2,60 @@
 
 # `<e-segmented>`
 
-<p><img alt="e-segmented screenshot" src="../__tests__/__screenshots__/display-segmented--day.png" width="480" /></p>
+<p><img alt="e-segmented screenshot" src="../__tests__/__screenshots__/display-segmented-day-chromium-linux.png" width="480" /></p>
 
 Single-select toggle row built from `<e-segment>` children.
+
+The authored `<e-segment>` children stay in the light DOM as the source of
+truth and a `MutationObserver` re-syncs the rendered row whenever one is
+added, removed, relabelled or re-valued. Buttons keep their DOM identity
+across a sync — only changed labels and attributes are patched.
+
+Because the segments stay put they would otherwise render twice, so each one
+is hidden with an inline `display:none` when it is wired. `components.css`
+carries the `e-segment { display: none; }` rule that states it; the inline
+style is what holds even where that stylesheet is not loaded.
+
+Since v1.0.1.
 
 > Source: [segmented.ts](./segmented.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | — | Currently selected segment value. Reactive. |
+| Attribute | Type     | Default | Description                                 |
+| --------- | -------- | ------- | ------------------------------------------- |
+| `value`   | `string` | —       | Currently selected segment value. Reactive. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                         | Description                                    |
+| ---------- | ------------------------------ | ---------------------------------------------- |
 | `e-change` | `CustomEvent<{value: string}>` | Fired when the user picks a different segment. |
 
 ## Slots
 
-_None._
+| Slot        | Description                              |
+| ----------- | ---------------------------------------- |
+| _(default)_ | Default slot for `<e-segment>` children. |
+
+## Properties
+
+| Property | Type     | Read-only | Description                                                                              |
+| -------- | -------- | --------- | ---------------------------------------------------------------------------------------- |
+| `value`  | `string` | no        | Selected segment value, `''` when none is. Mirrors the `value` attribute (since v2.1.0). |
+
+## `<e-segment>`
+
+Single segment entry inside an `<e-segmented>`.
+
+Acts as a data carrier; the parent renders the actual button and hides this
+element. Changing its attributes or text after mount updates the row.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                                    |
+| --------- | -------- | ------- | ---------------------------------------------- |
+| `value`   | `string` | —       | Value contributed when this segment is active. |
+| `label`   | `string` | —       | Visible label. Falls back to text content.     |

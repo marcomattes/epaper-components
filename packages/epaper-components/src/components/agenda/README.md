@@ -2,34 +2,56 @@
 
 # `<e-agenda>`
 
-<p><img alt="e-agenda screenshot" src="../__tests__/__screenshots__/display-agenda--day.png" width="480" /></p>
+<p><img alt="e-agenda screenshot" src="../__tests__/__screenshots__/display-agenda-day-chromium-linux.png" width="480" /></p>
 
 Day or week agenda on a proportional time axis, with the gaps between entries shown.
+
+Entries are `{date, title, start?, end?, status?}` objects — the same
+`CalendarEvent` shape `<e-calendar>` reads, so one dataset feeds both.
+An entry without `start` is an all-day entry and is listed above the axis;
+a timed entry is drawn as a block whose height is its actual duration, and
+the free time between two blocks is labelled rather than left blank. An entry
+too short for two lines puts its time and title on one, the title first in
+line for the space.
+
+Like `<e-last-updated>`, the component owns no timer: the "now" marker is
+drawn only when the `now` attribute is set, and moves only when the host
+updates it from an existing refresh cycle.
+
+Since v2.0.0.
 
 > Source: [agenda.ts](./agenda.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `date` | `string` | — | Anchor day in `YYYY-MM-DD`. Defaults to the current date. |
-| `view` | `'day'\|'week'` | `'day'` | Single day, or the week containing `date`. |
-| `events` | `string` | `'[]'` | JSON-encoded array of `{date, title, start?, end?, status?}`. |
-| `start-hour` | `number` | `8` | First hour of the visible axis (0–23). |
-| `end-hour` | `number` | `18` | Last hour of the visible axis (1–24). |
-| `now` | `string` | — | ISO timestamp or `HH:MM` for the "now" marker. Unset hides it. |
-| `week-start` | `number` | `1` | First weekday of the week view (0 = Sunday). |
-| `min-gap` | `number` | `15` | Shortest free stretch, in minutes, that still gets a label. |
-| `hide-gaps` | `boolean` | — | Hides the free-time labels and draws only the entries. |
-| `free-label` | `string` | `'Free until'` | Prefix of a free-time label. |
-| `all-day-label` | `string` | `'All day'` | Heading of the all-day row. |
-| `now-label` | `string` | `'Now'` | Label of the "now" marker. |
-| `locale` | `string` | — | Locale for the date headings. Defaults to the document language. |
+| Attribute       | Type            | Default | Description                                                                                                                |
+| --------------- | --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `date`          | `string`        | —       | Anchor day in `YYYY-MM-DD`. Defaults to the current date.                                                                  |
+| `view`          | `'day'\|'week'` | `'day'` | Single day, or the week containing `date`.                                                                                 |
+| `events`        | `string`        | `'[]'`  | JSON-encoded array of `{date, title, start?, end?, status?}`. The `events` property takes the array itself (since v2.1.0). |
+| `start-hour`    | `number`        | `8`     | First hour of the visible axis (0–23).                                                                                     |
+| `end-hour`      | `number`        | `18`    | Last hour of the visible axis (1–24).                                                                                      |
+| `now`           | `string`        | —       | ISO timestamp or `HH:MM` for the "now" marker. Unset hides it.                                                             |
+| `week-start`    | `number`        | `1`     | First weekday of the week view (0 = Sunday).                                                                               |
+| `min-gap`       | `number`        | `15`    | Shortest free stretch, in minutes, that still gets a label.                                                                |
+| `hide-gaps`     | `boolean`       | —       | Hides the free-time labels and draws only the entries.                                                                     |
+| `free-label`    | `string`        | —       | Prefix of a free-time label. Defaults to the string table's `freeUntil`.                                                   |
+| `all-day-label` | `string`        | —       | Heading of the all-day row. Defaults to the string table's `allDay`.                                                       |
+| `now-label`     | `string`        | —       | Label of the "now" marker. Defaults to the string table's `now`.                                                           |
+| `locale`        | `string`        | —       | Formatting locale for the headings. Defaults to the nearest `lang`, then the document language.                            |
 
 ## Events
 
-_None._
+| Event     | Detail                                          | Description                                                                                        |
+| --------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `e-error` | `CustomEvent<{error: Error, source: 'events'}>` | Fired when the `events` attribute fails to parse. The entry list falls back to `[]`. @since v2.0.0 |
 
 ## Slots
 
 _None._
+
+## Properties
+
+| Property | Type              | Read-only | Description                                                                                                                                                                       |
+| -------- | ----------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `events` | `CalendarEvent[]` | no        | Entries as objects (since v2.1.0). Assign an array or a JSON string; it is reflected to the `events` attribute. Mutating the returned array does not re-render — assign it again. |

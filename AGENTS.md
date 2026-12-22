@@ -117,6 +117,11 @@ the right workspace, so day-to-day commands are unchanged.
     full repaint rule 7 exists to prevent. Pass `isOutput` so the observer
     ignores the component's own rendered subtree, and keep the sync
     surgical.
+    The same holds for components that wrap their children: use
+    `wrapContent` / `adoptContent` from `core/dom.ts` instead of moving
+    children by hand, so nodes that arrive after mount are adopted and a
+    cloned or re-parsed element renders once. Carrier components call
+    `keepOutput` at the top of their sync for the same reason.
 12. **Extend `EpaperElement`, never `HTMLElement` directly.** The `extends`
     clause is evaluated when the module loads, and a server render has no
     `HTMLElement` binding — one bare `extends HTMLElement` makes the barrel

@@ -77,8 +77,8 @@ primitives that survive 1-bit rendering:
 | Focus    | 3px solid `--ink-fg` outline + 2px offset (`:focus-visible`) |
 | Pressed  | Foreground/background inversion on `:active`                 |
 | Selected | `[aria-selected]` / `[aria-checked]` + flat fill flip        |
-| Disabled | Diagonal hatch fill via `--ink-hatch-disabled`               |
-| Error    | 3px border + `--ink-hatch-error` fill                        |
+| Disabled | Hatch fill (`--ink-hatch-disabled`) + dashed frame           |
+| Error    | 3px inset frame + `--ink-hatch-error` band on the left       |
 
 The hatch patterns are defined once in
 [src/styles/tokens.css](packages/epaper-components/src/styles/tokens.css) and reused across every control,
@@ -430,8 +430,8 @@ entries, 22 CSS/source-map entries and the Custom Elements Manifest.
 | Type imports only  | `import type { EButton } from '@marcomattes/epaper-components';` |
 | Whole library      | `import '@marcomattes/epaper-components';`                       |
 
-Bundling the full library through esbuild produces 67.7 KB brotli, `<e-button>`
-alone 2.9 KB and `<e-input>` alone 6.2 KB. `npm run size` enforces a budget on each
+Bundling the full library through esbuild produces 68.9 KB brotli, `<e-button>`
+alone 3.5 KB and `<e-input>` alone 6.3 KB. `npm run size` enforces a budget on each
 of the three in CI. The CSS files are declared as having side effects, since they
 apply globally, and are never tree-shaken.
 
@@ -695,10 +695,10 @@ consequences:
   that second repaint is a full refresh, not a free one. The trade is that a
   page whose script never arrives shows nothing; the rule is one line to undo,
   see [Stylesheets](#stylesheets).
-- **Do not pre-render the components' own output.** A snapshot of the rendered
-  subtree, fed back in as server HTML, is not adopted on upgrade — the component
-  renders again around it and you get the markup twice over. Ship the authored
-  form (`<e-button>Save</e-button>`), not the upgraded one.
+- **Ship the authored form.** A snapshot of the rendered subtree, fed back in as
+  server HTML, is unwrapped and rendered again on upgrade. That works, but it
+  costs the repaint the snapshot was meant to save, so send
+  `<e-button>Save</e-button>`, not the upgraded markup.
 
 ### React
 
@@ -891,10 +891,10 @@ These follow from rendering into the light DOM.
 **Conditional children break containers.** `<e-card>`, `<e-alert>`, `<e-dialog>`,
 `<e-form>`, `<e-popover>`, `<e-result>` and similar components move their authored
 children into an internal wrapper. React still expects those nodes directly under
-the element, so inserting or removing one later throws `NotFoundError` from
-`insertBefore` or `removeChild`. Text children of `<e-button>`, `<e-tag>`,
-`<e-chip>`, `<e-link>`, `<e-text>` and `<e-title>` do not throw, but changing the
-text replaces the rendered control with a bare text node.
+the element, so removing one later, or inserting one before a sibling it still
+holds, throws `NotFoundError` from `removeChild` or `insertBefore`. Changing a
+text child (`<e-button>{label}</e-button>`) and appending at the end are safe:
+the component adopts what arrives in it after mount, one microtask later.
 
 What works:
 
@@ -913,14 +913,11 @@ What works:
 nodes do not fire, and a named form field inside is submitted twice. Use event
 delegation, and keep form fields out of these elements.
 
-**Rendered markup is not a round trip.** `cloneNode(true)`, or reading `outerHTML`
-and parsing it again, copies the rendered subtree, and the copy wraps it a second
-time. Create a new element from the authored markup.
-
-**Define the elements after the HTML is parsed.** A component reads its children
-when it connects. If the library is already defined while the parser is still
-streaming the document, for example from an `async` script, an element can connect
-before its children exist. A plain `<script type="module">` is deferred and safe.
+**Copies rebuild from attributes.** `cloneNode(true)`, an `outerHTML` round trip
+and pre-rendered markup hand a new element its predecessor's output. It unwraps
+that output and renders once, from its attributes and content. State that lived
+only in the original (an open popup, a typed but unsubmitted value) is not carried
+over.
 
 **Inside another component's shadow root** the page's stylesheets do not apply.
 Load the library's CSS in that root as well.
