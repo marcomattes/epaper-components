@@ -74,6 +74,7 @@ export class EKeypad extends BaseFormControl {
 
   connectedCallback() {
     if (this._wired) return;
+    this.upgradeProperties();
     this._wired = true;
     const root = document.createElement('div');
     root.className = 'ink-keypad';
@@ -95,7 +96,7 @@ export class EKeypad extends BaseFormControl {
     this.replaceChildren(root);
 
     this._value = this._trim(
-      this.getAttribute('value') ?? this.getAttribute('default-value') ?? '',
+      this._presetValue ?? this.getAttribute('value') ?? this.getAttribute('default-value') ?? '',
     );
     this._buildKeys();
     this._syncTexts();
@@ -138,6 +139,7 @@ export class EKeypad extends BaseFormControl {
     return this._value;
   }
   override set value(v: string) {
+    if (!this._wired) this._presetValue = v ?? '';
     const next = this._trim(v ?? '');
     this._value = next;
     this.internals.setFormValue(next);
@@ -302,6 +304,11 @@ export class EKeypad extends BaseFormControl {
     patchAttr(grid, 'data-columns', '3');
   }
 
+  protected override syncHostAria(): void {
+    if (this._wired) this._syncTexts();
+    super.syncHostAria();
+  }
+
   private _syncTexts(): void {
     const label = this.getAttribute('label') || '';
     patchText(this._labelEl!, label);
@@ -309,11 +316,7 @@ export class EKeypad extends BaseFormControl {
     const hint = this.getAttribute('hint') || '';
     patchText(this._hintEl!, hint);
     patchAttr(this._hintEl!, 'hidden', hint ? null : '');
-    patchAttr(
-      this._grid!,
-      'aria-label',
-      label || this.getAttribute('aria-label') || t(this, 'keypad'),
-    );
+    patchAttr(this._grid!, 'aria-label', label || this.hostName() || t(this, 'keypad'));
   }
 
   private _syncDisplay(): void {

@@ -197,13 +197,52 @@ describe('e-calendar', () => {
     expect(el.querySelector('.ink-calendar__title')!.textContent).toBe('April');
   });
 
-  it('keeps the visible month when the value jumps to another month', () => {
-    // The view only follows `value` at connect time; later changes just move
-    // (or clear) the selection inside the month already on screen.
+  it('brings the month into view when the value jumps to another one', () => {
     const el = mount(`<e-calendar value="2026-04-15"></e-calendar>`);
+    const moves = collect<unknown>(el, 'e-month-change');
     el.setAttribute('value', '2026-09-02');
-    expect(el.querySelector('.ink-calendar__title')!.textContent).toBe('April');
-    expect(cells(el).filter((c) => c.getAttribute('aria-selected') === 'true')).toHaveLength(0);
+    expect(el.querySelector('.ink-calendar__title')!.textContent).toBe('September');
+    expect(cellFor(el, 2).getAttribute('aria-selected')).toBe('true');
+    // The host asked for it, so it is not told about it.
+    expect(moves).toEqual([]);
+  });
+
+  it('writes only what changed when the value moves by a day', () => {
+    const el = mount(`<e-calendar value="2026-04-15"></e-calendar>`);
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+    el.setAttribute('value', '2026-04-16');
+    // Host value, then selection + tab stop on two cells.
+    expect(observer.takeRecords().length).toBeLessThanOrEqual(5);
+    observer.disconnect();
+  });
+
+  it('localizes the default eyebrow and the month buttons, also after mount', () => {
+    const el = mount(`<e-calendar locale="en" value="2026-04-15"></e-calendar>`);
+    el.setAttribute('locale', 'de');
+    expect(el.querySelector('.ink-calendar__title-eyebrow')!.textContent).toBe('KALENDER · 2026');
+    expect(el.querySelector('[data-step="1"]')!.getAttribute('aria-label')).toBe('Nächster Monat');
+  });
+
+  it('keeps a year below 100 when a day is picked', () => {
+    const el = mount(`<e-calendar value="0050-03-15"></e-calendar>`);
+    cellFor(el, 10).click();
+    expect(el.getAttribute('value')).toBe('0050-03-10');
+  });
+
+  it('takes events as objects before and after connect', () => {
+    const el = document.createElement('e-calendar') as HTMLElement & { events: unknown };
+    expect(el.events).toEqual([]);
+    el.setAttribute('value', '2026-04-15');
+    el.events = [{ date: '2026-04-10', title: 'Early' }];
+    expect(el.events).toEqual([{ date: '2026-04-10', title: 'Early' }]);
+    document.body.appendChild(el);
+    expect(cellFor(el, 10).textContent).toContain('Early');
+
+    el.events = '[{"date":"2026-04-11","title":"Later"}]';
+    expect(el.events).toEqual([{ date: '2026-04-11', title: 'Later' }]);
+    expect(cellFor(el, 11).textContent).toContain('Later');
+    el.remove();
   });
 
   it('steps months with the header buttons and wraps across year boundaries', () => {
@@ -353,8 +392,8 @@ describe('e-table', () => {
     expect(ths[1].querySelector('button')).toBeNull();
     expect(ths[1].textContent).toBe('Role');
     const icon = ths[0].querySelector<HTMLElement>('.ink-table__sort-icon')!;
-    expect(icon.style.opacity).toBe('0.5');
-    expect(icon.querySelector('path')!.getAttribute('d')).toBe('M12 19V5M6 11l6-6 6 6');
+    expect(icon.style.opacity).toBe('');
+    expect(icon.querySelector('path')!.getAttribute('d')).toBe('M7 9l5-5 5 5M7 15l5 5 5-5');
   });
 
   it('drops malformed column entries and falls back to the key as title', () => {
@@ -454,7 +493,7 @@ describe('e-table', () => {
     btn.click();
     expect(el.hasAttribute('sort')).toBe(false);
     expect(th.getAttribute('aria-sort')).toBe('none');
-    expect(icon.style.opacity).toBe('0.5');
+    expect(icon.querySelector('path')!.getAttribute('d')).toBe('M7 9l5-5 5 5M7 15l5 5 5-5');
 
     expect(details).toEqual([
       { key: 'name', direction: 'asc' },
@@ -2069,12 +2108,12 @@ describe('e-last-updated', () => {
     expect(abs.hasAttribute('hidden')).toBe(true);
   });
 
-  it('falls back to the ISO string when the locale is not usable', () => {
+  it('falls back to the default locale when the authored one is not usable', () => {
     const el = mount(
       `<e-last-updated datetime="${BASE}" now="${at(60)}" locale="not a locale" show-absolute></e-last-updated>`,
     );
     expect(el.querySelector('.ink-last-updated__absolute')!.textContent).toBe(
-      new Date(Date.parse(BASE)).toISOString(),
+      new Date(Date.parse(BASE)).toLocaleString('en'),
     );
   });
 

@@ -38,7 +38,10 @@ interface RadioRow {
  *
  * Form-associated: participates in `<form>` submission and FormData.
  *
- * @attr {string} [value] - Currently selected option value.
+ * @attr {string} [value] - Currently selected option value. When absent, `default-value` and then
+ *   the first `<e-radio default-checked>` decide the initial selection.
+ * @attr {string} [default-value] - Option value selected at mount when `value` is absent, and
+ *   restored by a form reset.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
  * @attr {'horizontal'|'vertical'} [layout='horizontal'] - Stacking direction.
  * @attr {boolean} [disabled] - Disables every option: none can be focused or checked. Presence
@@ -82,6 +85,12 @@ export class ERadioGroup extends BaseFormControl {
    * and checking one clears the rest.
    */
   private _unowned = '';
+  /**
+   * True while the selection is still the declared default, i.e. nothing has
+   * set `value`. A `default-checked` radio may only claim an empty group in
+   * that state — also when it is appended after the group connected.
+   */
+  private _pristine = true;
   private readonly _rows: RadioRow[] = [];
 
   connectedCallback() {
@@ -97,18 +106,15 @@ export class ERadioGroup extends BaseFormControl {
       this._group = group;
       this.appendChild(group);
 
-      this._value = this.getAttribute('value') ?? '';
-      this.internals.setFormValue(this._value);
-      this._sync();
-      this._syncValidity();
-    } else {
-      this._sync();
+      this._pristine = !this.hasAttribute('value');
+      this._value = this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
     }
+    this._sync();
     this._applyDisabled();
     this.addEventListener('change', this._onChange);
     addCleanup(this, () => this.removeEventListener('change', this._onChange));
     observeItems(this, this._sync, {
-      attributeFilter: ['value', 'label', 'disabled'],
+      attributeFilter: ['value', 'label', 'disabled', 'default-checked'],
       isOutput: (n) => this._group?.contains(n) ?? false,
     });
   }
@@ -170,11 +176,22 @@ export class ERadioGroup extends BaseFormControl {
       return;
     }
     if (name !== 'value') return;
+    this._pristine = false;
     const newValue = v ?? '';
     if (newValue === this._value) return;
     this._value = newValue;
-    this.internals.setFormValue(newValue);
     for (const row of this._rows) row.input.checked = row.input.value === newValue;
+    this._syncFormValue();
+  }
+
+  /**
+   * Publish the selection. With no radio chosen the group contributes no entry
+   * at all, as native radios do — an empty string is only submitted when an
+   * option that really carries `value=""` is the chosen one.
+   */
+  private _syncFormValue(): void {
+    const chosen = !!this._value || this._rows.some((row) => row.input.checked);
+    this.internals.setFormValue(chosen ? this._value : null);
     this._syncValidity();
   }
 
@@ -190,6 +207,10 @@ export class ERadioGroup extends BaseFormControl {
     if (!group) return;
     const items = this._items();
     const disabledAll = this._disabled;
+    if (this._pristine && !this._value) {
+      const preset = items.find((item) => boolAttr(item, 'default-checked'));
+      this._value = preset?.getAttribute('value') ?? '';
+    }
 
     while (this._rows.length > items.length) this._rows.pop()!.label.remove();
 
@@ -212,6 +233,7 @@ export class ERadioGroup extends BaseFormControl {
       const rowDisabled = disabledAll || itemDisabled;
       if (row.input.disabled !== rowDisabled) row.input.disabled = rowDisabled;
     });
+    this._syncFormValue();
   };
 
   private static _makeRow(name: string, unowned: string): RadioRow {
@@ -253,9 +275,11 @@ export class ERadioGroup extends BaseFormControl {
     const dflt = this.getAttribute('default-value') ?? '';
     this._value = dflt;
     this.setAttribute('value', dflt);
-    this.internals.setFormValue(dflt);
+    // The reset wrote the attribute itself, so the group is back to its
+    // declared default and `default-checked` applies again.
+    this._pristine = true;
     this._sync();
-    this._syncValidity();
+    if (this._value !== dflt) this.setAttribute('value', this._value);
   }
 
   private _syncValidity(): void {
@@ -277,6 +301,8 @@ define('e-radio-group', ERadioGroup);
  * @attr {boolean} [disabled] - Makes this single option unselectable and unfocusable while the
  *   rest of the group stays usable. Follows the library's boolean-attribute convention, so
  *   `disabled="false"` leaves it selectable.
+ * @attr {boolean} [default-checked] - Selects this option at mount and on form reset when the group
+ *   has neither `value` nor `default-value`. The first one wins (since v2.1.0).
  *
  * @example
  * <e-radio value="a" label="Apples"></e-radio>

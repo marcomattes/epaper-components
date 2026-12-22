@@ -43,6 +43,8 @@ beforeAll(async () => {
   await import('../sparkline/sparkline');
   await import('../qrcode/qrcode');
   await import('../alert/alert');
+  await import('../empty/empty');
+  await import('../result/result');
   // v2.0.0: `<e-form-item>` resolves its control through the custom-element
   // registry, so the controls it wraps have to be registered here.
   await import('../input/input');
@@ -3871,5 +3873,71 @@ describe('release-review regressions · v2.0.0', () => {
     // Writing `canvas.width` resets the backing store even for an unchanged
     // number, which would wipe a signature the user had already drawn.
     expect(canvas.toDataURL()).toBe(painted);
+  });
+});
+
+describe('slots of nested components · v2.1.0', () => {
+  const owner = (el: HTMLElement, id: string): string =>
+    el.querySelector(`#${id}`)!.closest('e-card, e-card-image, e-empty, e-list, e-list-item')!.id;
+
+  it.each([
+    ['e-card', '<e-card id="in"><b slot="action" id="s">x</b></e-card>'],
+    ['e-card-image', '<e-card-image id="in"><b slot="footer" id="s">x</b></e-card-image>'],
+    ['e-alert', '<e-empty id="in"><b slot="action" id="s">x</b></e-empty>'],
+    ['e-empty', '<e-card id="in"><b slot="action" id="s">x</b></e-card>'],
+    ['e-list-item', '<e-list-item id="in"><b slot="trailing" id="s">x</b></e-list-item>'],
+  ])('%s leaves a slotted node to the component it was written for', (tag, inner) => {
+    const el = mount(`<${tag} id="out"><div>${inner}</div></${tag}>`);
+    // `e-empty` drops default content; the point there is that it took nothing.
+    if (tag === 'e-empty') expect(el.querySelector('.ink-empty__action')!.children).toHaveLength(0);
+    else expect(owner(el, 's')).toBe('in');
+  });
+
+  it('e-result and e-list leave a nested action and footer alone', () => {
+    const result = mount(
+      '<e-result><e-card id="in"><b slot="action" id="s">x</b></e-card></e-result>',
+    );
+    expect(result.querySelector('.ink-result__action')!.children).toHaveLength(0);
+    const list = mount(`<e-list><e-list-item>
+        <e-card-image id="in"><b slot="footer" id="s">x</b></e-card-image>
+      </e-list-item></e-list>`);
+    expect(owner(list, 's')).toBe('in');
+    expect(list.querySelector('.ink-list__footer')).toBeNull();
+  });
+
+  it('e-list adopts a row appended while it was detached', () => {
+    const list = mount('<e-list><e-list-item title="A"></e-list-item></e-list>');
+    const parent = list.parentElement!;
+    list.remove();
+    const row = document.createElement('e-list-item');
+    row.setAttribute('title', 'B');
+    list.appendChild(row);
+    parent.appendChild(list);
+    expect(row.parentElement!.className).toBe('ink-list__body');
+  });
+});
+
+describe('localized control names · v2.1.0', () => {
+  it('names the dismiss controls and the empty state in the page language', () => {
+    const el = mount(`<div lang="de"><e-alert closable>x</e-alert>
+        <e-tag closable>y</e-tag><e-empty></e-empty></div>`);
+    expect(el.querySelector('.ink-alert__close')!.getAttribute('aria-label')).toBe('Ausblenden');
+    expect(el.querySelector('.ink-tag__close')!.getAttribute('aria-label')).toBe('Entfernen');
+    expect(el.querySelector('.ink-empty__title')!.textContent).toBe('Keine Daten');
+  });
+});
+
+describe('icon paths · v2.1.0', () => {
+  it('has no zero-length arc, which draws nothing', () => {
+    const broken = Object.entries(ICONS)
+      .filter(([, d]) => /a[\d.]+ [\d.]+ \d+ [01] [01] 0 0(?![\d.])/i.test(d))
+      .map(([name]) => name);
+    expect(broken).toEqual([]);
+  });
+
+  it('draws the three nodes of the share icon', () => {
+    const svg = mount(`<svg viewBox="0 0 24 24"><path d="${ICONS.share}"></path></svg>`);
+    const box = svg.querySelector('path')!.getBBox();
+    expect([box.x, box.y, box.width, box.height].map(Math.round)).toEqual([3, 3, 18, 18]);
   });
 });

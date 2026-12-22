@@ -53,13 +53,15 @@ export class EList extends EpaperElement {
 
   connectedCallback() {
     if (this._wired) {
+      // Rows appended while the host was detached went unobserved.
+      this._adopt();
       this._observe();
       return;
     }
     this._wired = true;
 
-    const headerSlot = this.querySelector<HTMLElement>('[slot="header"]');
-    const footerSlot = this.querySelector<HTMLElement>('[slot="footer"]');
+    const headerSlot = this.querySelector<HTMLElement>(':scope > [slot="header"]');
+    const footerSlot = this.querySelector<HTMLElement>(':scope > [slot="footer"]');
     if (headerSlot) headerSlot.remove();
     if (footerSlot) footerSlot.remove();
 
@@ -227,8 +229,8 @@ export class EListItem extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    const leading = this.querySelector<HTMLElement>('[slot="leading"]');
-    const trailing = this.querySelector<HTMLElement>('[slot="trailing"]');
+    const leading = this.querySelector<HTMLElement>(':scope > [slot="leading"]');
+    const trailing = this.querySelector<HTMLElement>(':scope > [slot="trailing"]');
     if (leading) leading.remove();
     if (trailing) trailing.remove();
 

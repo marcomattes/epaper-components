@@ -35,7 +35,7 @@ class Popup {
     opts: { rootClass: string; panelClass: string; role: 'dialog' | 'alertdialog' },
   ) {
     const trigger =
-      host.querySelector<HTMLElement>('[slot="trigger"]') ?? Popup._defaultTrigger(host);
+      host.querySelector<HTMLElement>(':scope > [slot="trigger"]') ?? Popup._defaultTrigger(host);
     trigger.remove();
 
     this.root = document.createElement('div');

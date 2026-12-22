@@ -144,7 +144,7 @@ export class EMeter extends EpaperElement {
     patchAttr(this, 'aria-valuemax', String(max));
     patchAttr(this, 'aria-valuenow', String(value));
     patchAttr(this, 'aria-valuetext', reading);
-    patchAttr(this, 'aria-label', label || 'Meter');
+    patchAttr(this, 'aria-label', label || t(this, 'meter'));
     patchAttr(this._root, 'data-band', band);
     patchText(this._labelEl, label);
     patchAttr(this._labelEl, 'hidden', label ? null : '');

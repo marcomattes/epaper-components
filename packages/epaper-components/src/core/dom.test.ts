@@ -1,7 +1,7 @@
 // Unit tests for the shared DOM/string helpers: the escaping contract, the
 // "don't touch the DOM unless it changed" patch helpers and the cleanup
 // registry.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   addCleanup,
   boolAttr,
@@ -22,6 +22,7 @@ import {
   patchText,
   randId,
   runCleanups,
+  safeUrl,
   syncEyebrowTitle,
   type EyebrowTitleRefs,
 } from './dom';
@@ -107,6 +108,44 @@ describe('html tagged template', () => {
 
   it('renders null and undefined values as empty', () => {
     expect(html`[${null}][${undefined}]`).toBe('[][]');
+  });
+});
+
+describe('safeUrl', () => {
+  it('passes relative URLs, fragments and ordinary schemes through verbatim', () => {
+    for (const url of [
+      '',
+      '#a',
+      '/a?b=c:d',
+      './x:y',
+      '//cdn.example/x',
+      'https://example.com',
+      'HTTP://example.com',
+      'mailto:a@b.c',
+      'tel:+49',
+      'sms:+49',
+      'blob:https://example.com/1',
+      'app://kiosk/home',
+    ]) {
+      expect(safeUrl(url)).toBe(url);
+    }
+  });
+
+  it('drops script-capable schemes, however they are disguised', () => {
+    for (const url of [
+      'javascript:x',
+      ' \n JaVaScRiPt:x',
+      'java\tscript:x',
+      '\u0000javascript:x',
+      'vbscript:x',
+      'data:text/html,x',
+    ]) {
+      expect(safeUrl(url), JSON.stringify(url)).toBeNull();
+    }
+  });
+
+  it('maps an absent attribute to null', () => {
+    expect(safeUrl(null)).toBeNull();
   });
 });
 
@@ -246,10 +285,28 @@ describe('define', () => {
   it('is a no-op on a second call with the same tag', () => {
     class First extends EpaperElement {}
     class Second extends EpaperElement {}
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     define('x-dom-define-b', First);
     define('x-dom-define-b', Second);
     expect(customElements.get('x-dom-define-b')).toBe(First);
     expect(customElements.get('x-dom-define-b')).not.toBe(Second);
+    warn.mockRestore();
+  });
+
+  it('warns once, naming the tag, when a different class claims it', () => {
+    class First extends EpaperElement {}
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      define('x-dom-define-c', First);
+      define('x-dom-define-c', First);
+      expect(warn).not.toHaveBeenCalled();
+      define('x-dom-define-c', class extends EpaperElement {});
+      define('x-dom-define-c', class extends EpaperElement {});
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0]![0]).toContain('<x-dom-define-c>');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
@@ -525,6 +582,13 @@ describe('patchClassModifier', () => {
     el.className = 'ink-btn ink-btn--primary';
     patchClassModifier(el, 'ink-btn--', null);
     expect([...el.classList]).toEqual(['ink-btn']);
+  });
+
+  it('treats a modifier that cannot be a class token as absent', () => {
+    const el = document.createElement('div');
+    el.className = 'ink-x ink-x--old';
+    expect(() => patchClassModifier(el, 'ink-x--', 'a b')).not.toThrow();
+    expect(el.className).toBe('ink-x');
   });
 
   it('preserves unrelated classes, including other prefixes', () => {

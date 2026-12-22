@@ -3,6 +3,13 @@
 // e-alert, e-collapse, e-tree, e-meter, e-sparkline, e-status-board,
 // e-change-marker, e-last-updated, e-diff, e-event-log and e-price.
 import { describe, it, expect, beforeAll } from 'vitest';
+import { userEvent } from 'vitest/browser';
+// The agenda's geometry is asserted below, so the real stylesheet is loaded.
+import '../../styles/tokens.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
+import type { EAgenda } from '../agenda/agenda';
+import type { ETable } from '../table/table';
 
 beforeAll(async () => {
   await import('../tag/tag');
@@ -24,6 +31,8 @@ beforeAll(async () => {
   await import('../diff/diff');
   await import('../event-log/event-log');
   await import('../price/price');
+  await import('../pagination/pagination');
+  await import('../agenda/agenda');
 });
 
 /** `<details>` dispatches `toggle` as a queued task, never synchronously. */
@@ -1431,5 +1440,251 @@ describe('e-event-log · unparsable timestamps · v2.0.0', () => {
     // order relative to each other whatever the engine's sort does.
     expect(messages.slice(0, 2)).toEqual(['second', 'first']);
     expect(messages.slice(2).sort()).toEqual(['alsoBroken', 'broken']);
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * Data-display regressions · v2.1.0
+ * ------------------------------------------------------------------ */
+
+const jsonErrors = (el: HTMLElement): { error: Error; source: string }[] => {
+  const seen: { error: Error; source: string }[] = [];
+  el.addEventListener('e-error', (e) =>
+    seen.push((e as CustomEvent<{ error: Error; source: string }>).detail),
+  );
+  return seen;
+};
+
+describe('e-table selection by row-key · v2.1.0', () => {
+  const COLS = [{ key: 'id', title: 'ID' }];
+  const rows = (...ids: string[]) => ids.map((id) => ({ id }));
+  const checkedIds = (el: HTMLElement): (string | null)[] =>
+    [...el.querySelectorAll('tbody tr')]
+      .filter((tr) => tr.querySelector<HTMLInputElement>('input')!.checked)
+      .map((tr) => tr.lastElementChild!.textContent);
+  const table = (attrs: string, data: unknown[]): ETable => {
+    const el = mount<ETable>(`<e-table selectable ${attrs}></e-table>`);
+    el.columns = COLS;
+    el.data = data as Record<string, unknown>[];
+    return el;
+  };
+
+  it('keeps the same records selected when the data is re-ordered', async () => {
+    const el = table('row-key="id"', rows('a', 'b', 'c', 'd'));
+    const seen: number[][] = [];
+    el.addEventListener('e-select', (e) =>
+      seen.push((e as CustomEvent<{ value: number[] }>).detail.value),
+    );
+    await userEvent.click(el.querySelectorAll('tbody input')[0]!);
+    expect(checkedIds(el)).toEqual(['a']);
+
+    el.data = rows('d', 'c', 'b', 'a');
+    expect(el.getAttribute('selected')).toBe('3');
+    expect(checkedIds(el)).toEqual(['a']);
+
+    await userEvent.click(el.querySelectorAll('tbody input')[0]!);
+    expect(checkedIds(el)).toEqual(['d', 'a']);
+    // Re-indexing is not a user action, so only the two clicks are reported.
+    expect(seen).toEqual([[0], [0, 3]]);
+  });
+
+  it('restores the selection when the table is emptied and filled again', () => {
+    const el = table('row-key="id" selected="1"', rows('a', 'b', 'c'));
+    expect(checkedIds(el)).toEqual(['b']);
+    el.data = [];
+    expect(el.hasAttribute('selected')).toBe(false);
+    el.data = rows('b', 'a');
+    expect(el.getAttribute('selected')).toBe('0');
+    expect(checkedIds(el)).toEqual(['b']);
+  });
+
+  it('honours indices declared before their rows exist', () => {
+    const el = table('row-key="id" selected="0,2"', rows('a'));
+    expect(checkedIds(el)).toEqual(['a']);
+    expect(el.getAttribute('selected')).toBe('0,2');
+    el.data = rows('x', 'a', 'c');
+    expect(checkedIds(el)).toEqual(['a', 'c']);
+  });
+
+  it('selects by index without a row-key, and re-reads the indices when one is set', () => {
+    const el = table('selected="0"', rows('a', 'b'));
+    el.data = rows('b', 'a');
+    expect(checkedIds(el)).toEqual(['b']);
+    el.setAttribute('row-key', 'id');
+    el.data = rows('a', 'b');
+    expect(checkedIds(el)).toEqual(['b']);
+  });
+});
+
+describe('e-table columns, errors and properties · v2.1.0', () => {
+  const COLS = [
+    { key: 'id', title: 'ID', sortable: true },
+    { key: 'state', title: 'State', type: 'status' as const },
+    { key: 'n', title: 'N' },
+  ];
+  const DATA = [
+    { id: 'a', state: 'ok', n: 1 },
+    { id: 'b', state: 'warning', n: 2 },
+  ];
+
+  it('patches the cells in place when only the presentation of a column changes', () => {
+    const el = document.createElement('e-table') as ETable;
+    el.columns = COLS;
+    el.data = DATA;
+    document.body.appendChild(el);
+    const nodes = [...el.querySelectorAll('table, th, tr, td')];
+
+    el.columns = [
+      { key: 'id', title: 'Machine', sortable: true, width: '200px' },
+      { key: 'state', title: 'State' },
+      { key: 'n', title: 'Count', align: 'right', format: 'number', precision: 1 },
+    ];
+    expect([...el.querySelectorAll('table, th, tr, td')]).toEqual(nodes);
+    const heads = [...el.querySelectorAll('th')];
+    expect(heads.map((th) => th.textContent)).toEqual(['Machine', 'State', 'Count']);
+    expect(heads[0]!.style.width).toBe('200px');
+    const cells = [...el.querySelectorAll('tbody tr:first-child td')] as HTMLElement[];
+    expect(cells[2]!.textContent).toBe('1.0');
+    expect(cells[2]!.style.textAlign).toBe('right');
+    expect(cells[1]!.className).toBe('');
+    expect(cells[1]!.hasAttribute('data-status')).toBe(false);
+
+    el.columns = COLS;
+    expect(heads[0]!.style.width).toBe('');
+    expect(cells[1]!.dataset['status']).toBe('ok');
+    el.remove();
+  });
+
+  it('reports malformed columns and data once each', () => {
+    const el = mount<ETable>('<e-table></e-table>');
+    const seen = jsonErrors(el);
+    el.setAttribute('data', '[{"a":1},');
+    el.setAttribute('columns', '{"key":"a"}');
+    expect(seen.map((d) => d.source)).toEqual(['data', 'columns']);
+    expect(seen.every((d) => d.error instanceof Error)).toBe(true);
+    el.setAttribute('empty-text', 'Nothing');
+    el.setAttribute('data', '');
+    expect(seen).toHaveLength(2);
+    expect(el.querySelector('.ink-table__empty')!.textContent).toBe('Nothing');
+  });
+
+  it('exposes data and columns as properties before and after connect', () => {
+    const el = document.createElement('e-table') as ETable;
+    el.columns = JSON.stringify([{ key: 'id' }]);
+    el.data = DATA;
+    expect(el.data).toEqual(DATA);
+    expect(el.columns.map((c) => c.title)).toEqual(['id']);
+    document.body.appendChild(el);
+    expect(el.data).toEqual(DATA);
+    expect(el.columns.map((c) => c.key)).toEqual(['id']);
+    expect([...el.querySelectorAll('tbody td')].map((td) => td.textContent)).toEqual(['a', 'b']);
+    el.remove();
+  });
+
+  it('tells an idle sort control from an active one without opacity', () => {
+    const el = mount<ETable>('<e-table sort="id:asc"></e-table>');
+    el.columns = [
+      { key: 'id', title: 'ID', sortable: true },
+      { key: 'n', title: 'N', sortable: true },
+    ];
+    const icons = [...el.querySelectorAll<HTMLElement>('.ink-table__sort-icon')];
+    expect(icons.map((i) => getComputedStyle(i).opacity)).toEqual(['1', '1']);
+    const [active, idle] = icons.map((i) => i.querySelector('path')!.getAttribute('d'));
+    expect(active).not.toBe(idle);
+  });
+});
+
+describe('e-pagination page steps · v2.1.0', () => {
+  it('keeps the buttons that stay in the window, and the focus on them', async () => {
+    const el = mount('<e-pagination current="5" total="20"></e-pagination>');
+    const nav = el.querySelector('nav')!;
+    const before = new Set(nav.children);
+    const six = el.querySelectorAll<HTMLElement>('[data-page="6"]')[0]!;
+    await userEvent.click(six);
+
+    const labels = [...nav.querySelectorAll('.ink-pagination__cell')]
+      .map((c) => c.textContent)
+      .filter(Boolean);
+    expect(labels).toEqual(['1', '…', '5', '6', '7', '…', '20']);
+    expect(document.activeElement).toBe(six);
+    expect(six.getAttribute('aria-current')).toBe('page');
+    // Page 4 left and page 7 arrived; everything else is the same node.
+    expect([...nav.children].filter((c) => !before.has(c))).toHaveLength(1);
+
+    el.setAttribute('current', '1');
+    expect(nav.textContent).toBe('12…20');
+  });
+});
+
+describe('e-progress accessible name · v2.1.0', () => {
+  it('always has a name and never overwrites an authored one', () => {
+    expect(mount('<e-progress lang="de"></e-progress>').getAttribute('aria-label')).toBe(
+      'Fortschritt',
+    );
+    const named = mount('<e-progress aria-label="Disk usage" value="1"></e-progress>');
+    named.setAttribute('value', '2');
+    expect(named.getAttribute('aria-label')).toBe('Disk usage');
+
+    const byId = mount('<e-progress aria-labelledby="x" label="Upload"></e-progress>');
+    expect(byId.getAttribute('aria-label')).toBe('Upload');
+    byId.removeAttribute('label');
+    expect(byId.hasAttribute('aria-label')).toBe(false);
+  });
+});
+
+describe('e-agenda short entries and properties · v2.1.0', () => {
+  const at = (start: string, end: string, title: string, status = 'cancelled') => ({
+    date: '2026-08-28',
+    start,
+    end,
+    title,
+    status,
+  });
+  const agenda = (attrs: string, events: unknown[]): EAgenda =>
+    mount<EAgenda>(
+      `<e-agenda lang="de" date="2026-08-28" ${attrs} events='${JSON.stringify(events)}'></e-agenda>`,
+    );
+
+  it('keeps the title of a 30-minute entry visible beside its time', () => {
+    const el = agenda('', [at('16:00', '16:30', 'Debrief'), at('09:00', '11:00', 'Long')]);
+    const [long, short] = [...el.querySelectorAll<HTMLElement>('.ink-agenda__block')];
+    const time = short!.children[0]!.getBoundingClientRect();
+    const title = short!.children[1]!.getBoundingClientRect();
+    const box = short!.getBoundingClientRect();
+    expect(title.left).toBeGreaterThanOrEqual(time.right);
+    expect(title.width).toBeGreaterThan(20);
+    expect(title.top).toBeGreaterThanOrEqual(box.top);
+    expect(title.bottom).toBeLessThanOrEqual(box.bottom);
+    expect(getComputedStyle(short!.children[1]!).textDecorationLine).toBe('line-through');
+    expect(short!.getAttribute('aria-label')).toBe('16:00–16:30 Debrief abgesagt');
+    // Two lines while there is room for them.
+    expect(long!.children[1]!.getBoundingClientRect().top).toBeGreaterThan(
+      long!.children[0]!.getBoundingClientRect().top,
+    );
+  });
+
+  it('gives the title precedence over the time in a narrow week column', () => {
+    const el = agenda('view="week"', [at('10:00', '10:30', 'Standup')]);
+    el.style.display = 'block';
+    el.style.width = '700px';
+    const title = el.querySelector<HTMLElement>('.ink-agenda__block .ink-agenda__block-label')!;
+    expect(title.clientWidth).toBe(title.scrollWidth);
+  });
+
+  it('exposes events as a property before and after connect', () => {
+    const el = document.createElement('e-agenda') as EAgenda;
+    el.setAttribute('date', '2026-08-28');
+    const events = [at('09:00', '10:00', 'Early')] as EAgenda['events'];
+    el.events = events;
+    expect(el.events).toEqual(events);
+    document.body.appendChild(el);
+    expect(el.querySelector('.ink-agenda__block .ink-agenda__block-label')!.textContent).toBe(
+      'Early',
+    );
+    const seen = jsonErrors(el);
+    el.events = '{';
+    expect(seen.map((d) => d.source)).toEqual(['events']);
+    expect(el.events).toEqual([]);
+    el.remove();
   });
 });

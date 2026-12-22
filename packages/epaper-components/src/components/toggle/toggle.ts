@@ -1,4 +1,4 @@
-import { boolAttr, define, esc, patchText, randId } from '../../core/dom';
+import { boolAttr, define, esc, patchBoolAttr, patchText, randId } from '../../core/dom';
 import { t } from '../../core/i18n';
 import { BaseFormControl } from '../../core/base-form-control';
 
@@ -12,6 +12,7 @@ import { BaseFormControl } from '../../core/base-form-control';
  * @attr {boolean} [disabled] - Disables interaction. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables.
  * @attr {string} [label] - Inline text label rendered next to the switch.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
+ * @attr {boolean} [default-checked] - Initial state used when `checked` is not set, and the state restored by a form reset.
  * @attr {string} [value='on'] - Submitted value when checked.
  * @attr {boolean} [required] - Requires the switch to be on.
  * @attr {string} [required-message] - Message reported when the required switch is off.
@@ -33,6 +34,8 @@ export class EToggle extends BaseFormControl {
 
   private _wired = false;
   private _cb: HTMLInputElement | null = null;
+  /** `checked` was assigned as a property before the first render. */
+  private _presetChecked = false;
   private _state: HTMLElement | null = null;
 
   private _syncFormValue(): void {
@@ -47,9 +50,15 @@ export class EToggle extends BaseFormControl {
 
   connectedCallback() {
     if (this._wired) return;
+    this.upgradeProperties();
     this._wired = true;
     const id = this.id ? `${this.id}-control` : randId('e-t');
-    const checked = boolAttr(this, 'checked');
+    // A state assigned before connect wins, `false` included; it is already
+    // reflected onto the attribute when `true`.
+    const checked =
+      this.hasAttribute('checked') || this._presetChecked
+        ? boolAttr(this, 'checked')
+        : boolAttr(this, 'default-checked');
     // The HTML spec, not the library's `x="false"` convention, governs
     // `disabled` on a form-associated element: presence alone disables, and
     // that is what the browser reports through `formDisabledCallback`.
@@ -65,16 +74,16 @@ export class EToggle extends BaseFormControl {
           </span>
         </span>
         ${label ? `<span>${esc(label)}</span>` : ''}
-        <span class="ink-toggle__state" aria-hidden="true">${esc(checked ? t(this, 'stateOn') : t(this, 'stateOff'))}</span>
+        <span class="ink-toggle__state" aria-hidden="true" ${checked ? 'data-on' : ''}>${esc(checked ? t(this, 'stateOn') : t(this, 'stateOff'))}</span>
       </label>`;
     this._cb = this.querySelector('input');
     this._state = this.querySelector('.ink-toggle__state');
     this._syncFormValue();
     this._cb!.addEventListener('change', (e) => {
       const v = (e.target as HTMLInputElement).checked;
-      this._state!.textContent = v ? t(this, 'stateOn') : t(this, 'stateOff');
       if (v) this.setAttribute('checked', '');
       else this.removeAttribute('checked');
+      this._syncState(v);
       this._syncFormValue();
       this.dispatchEvent(new CustomEvent('e-change', { detail: { checked: v }, bubbles: true }));
     });
@@ -94,8 +103,14 @@ export class EToggle extends BaseFormControl {
   private _syncChecked(): void {
     const v = boolAttr(this, 'checked');
     if (this._cb!.checked !== v) this._cb!.checked = v;
-    if (this._state) patchText(this._state, v ? t(this, 'stateOn') : t(this, 'stateOff'));
+    this._syncState(v);
     this._syncFormValue();
+  }
+
+  /** The ON/OFF pill: its word, and `data-on` as the styling hook. */
+  private _syncState(on: boolean): void {
+    patchText(this._state!, on ? t(this, 'stateOn') : t(this, 'stateOff'));
+    patchBoolAttr(this._state!, 'data-on', on);
   }
 
   /** Finds/creates/removes the label text span, which lives between the switch and the ON/OFF pill. */
@@ -124,9 +139,10 @@ export class EToggle extends BaseFormControl {
   }
 
   get checked(): boolean {
-    return this._cb?.checked || false;
+    return this._cb ? this._cb.checked : boolAttr(this, 'checked');
   }
   set checked(v: boolean) {
+    if (!this._cb) this._presetChecked = true;
     this._reflectChecked(v);
   }
 
@@ -165,8 +181,13 @@ export class EToggle extends BaseFormControl {
     return s;
   }
 
+  protected override activateFromLabel(): void {
+    this._cb?.click();
+    this.focus();
+  }
+
   protected override resetValue(): void {
-    this._reflectChecked(this.hasAttribute('default-checked'));
+    this._reflectChecked(boolAttr(this, 'default-checked'));
     // Unconditional: a reset back to the state the attribute already names
     // still has to re-assert the input and the form value, because the native
     // reset of the inner input just moved them.

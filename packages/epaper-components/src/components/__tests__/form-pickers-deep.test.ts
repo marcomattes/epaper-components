@@ -4,7 +4,11 @@
 // *and* mutated after mount, popup open/close, roving focus, form
 // participation and the malformed-input degradation paths.
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 
+import '../../styles/tokens.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
 import { ICONS } from '../../core/icons';
 import type { ECascader } from '../cascader/cascader';
 import type { EDatePicker } from '../date-picker/date-picker';
@@ -24,6 +28,7 @@ beforeAll(async () => {
   await import('../time-picker/time-picker');
   await import('../tree-select/tree-select');
   await import('../tree/tree');
+  await import('../dialog/dialog');
 });
 
 /* ------------------------------------------------------------------ *
@@ -59,6 +64,13 @@ const listen = <D>(el: EventTarget, type: string): D[] => {
   });
   return seen;
 };
+
+/** Text the element's `aria-describedby` resolves to. */
+const describedBy = (el: Element): string =>
+  (el.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent ?? '')
+    .join(' ');
 
 const press = (target: Element, key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
   const ev = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
@@ -108,6 +120,11 @@ const fileInput = (el: EUpload): HTMLInputElement =>
 const fileList = (el: EUpload): HTMLElement => el.querySelector<HTMLElement>('.ink-upload__list')!;
 const fileNames = (el: EUpload): string[] =>
   [...fileList(el).querySelectorAll('.ink-upload__file-name')].map((n) => n.textContent ?? '');
+
+const uploadError = (el: EUpload): string => {
+  const box = el.querySelector<HTMLElement>('.ink-error')!;
+  return box.checkVisibility() ? (box.textContent ?? '') : '';
+};
 
 const selectFiles = (el: EUpload, ...files: File[]): void => {
   const input = fileInput(el);
@@ -386,12 +403,14 @@ describe('e-upload · constraints', () => {
     dropOn(el, fileOf('huge.bin', 64));
     expect(el.value).toEqual([]);
     expect(detail).toEqual([]);
-    expect(el.checkValidity()).toBe(false);
-    expect(el.validationMessage).toBe('File "huge.bin" exceeds maximum size of 10 bytes.');
+    expect(uploadError(el)).toBe('File "huge.bin" exceeds maximum size of 10 bytes.');
+    // The refused file never became part of the value, so the form is free.
+    expect(el.checkValidity()).toBe(true);
 
     dropOn(el, fileOf('tiny.bin', 4));
     expect(el.value.map((f) => f.name)).toEqual(['tiny.bin']);
     expect(el.checkValidity()).toBe(true);
+    expect(uploadError(el)).toBe('');
   });
 
   it('ignores a non-numeric or non-positive max-size', () => {
@@ -409,8 +428,8 @@ describe('e-upload · constraints', () => {
     const el = mount<EUpload>(`<e-upload multiple max-files="2" name="f"></e-upload>`);
     dropOn(el, fileOf('a.txt', 1), fileOf('b.txt', 1), fileOf('c.txt', 1));
     expect(el.value).toEqual([]);
-    expect(el.checkValidity()).toBe(false);
-    expect(el.validationMessage).toBe('At most 2 file(s) allowed.');
+    expect(el.checkValidity()).toBe(true);
+    expect(uploadError(el)).toBe('At most 2 file(s) allowed.');
 
     dropOn(el, fileOf('a.txt', 1), fileOf('b.txt', 1));
     expect(fileNames(el)).toEqual(['a.txt', 'b.txt']);
@@ -472,7 +491,8 @@ describe('e-upload · programmatic value', () => {
     el.value = [fileOf('ok.bin', 4)];
     el.value = [fileOf('bad.bin', 99)];
     expect(el.value.map((f) => f.name)).toEqual(['ok.bin']);
-    expect(el.checkValidity()).toBe(false);
+    expect(uploadError(el)).toContain('bad.bin');
+    expect(el.checkValidity()).toBe(true);
   });
 
   it('validates only the file it keeps in single-file mode', () => {
@@ -999,7 +1019,8 @@ describe('e-select · attribute mutation after mount', () => {
 describe('e-select · validity and form participation', () => {
   it('mirrors required onto the trigger and reports a custom message', () => {
     const el = mount<ESelect>(`<e-select required>${FRUITS}</e-select>`);
-    expect(selTrigger(el).getAttribute('aria-required')).toBe('true');
+    expect(selTrigger(el).hasAttribute('aria-required')).toBe(false);
+    expect(describedBy(selTrigger(el))).toBe('required');
     expect(el.checkValidity()).toBe(false);
     expect(el.validationMessage).toBe('Please select an option.');
     expect(el.validity.valueMissing).toBe(true);
@@ -1011,7 +1032,7 @@ describe('e-select · validity and form participation', () => {
     expect(el.checkValidity()).toBe(true);
 
     el.removeAttribute('required');
-    expect(selTrigger(el).getAttribute('aria-required')).toBe('false');
+    expect(selTrigger(el).hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('paints aria-invalid on the trigger only after reportValidity', () => {
@@ -1045,18 +1066,16 @@ describe('e-select · validity and form participation', () => {
     expect(new FormData(form).get('fruit')).toBe('');
   });
 
-  it('restores a string state and rejects FormData/File states', () => {
+  it('restores a string state and ignores FormData/File states', () => {
     const el = mount<ESelect>(`<e-select name="fruit">${FRUITS}</e-select>`);
     el.formStateRestoreCallback('c');
     expect(el.value).toBe('c');
     expect(selLabel(el)).toBe('Cherries');
 
-    expect(() => el.formStateRestoreCallback(new FormData())).toThrow(
-      /ESelect: parseFormData\(\) not implemented/,
-    );
-    expect(() => el.formStateRestoreCallback(new File([], 'x.txt'))).toThrow(
-      /ESelect: parseFile\(\) not implemented/,
-    );
+    // Neither shape can come from a select; an odd restore keeps the value.
+    el.formStateRestoreCallback(new FormData());
+    el.formStateRestoreCallback(new File([], 'x.txt'));
+    expect(el.value).toBe('c');
   });
 
   it('serializes and parses the value as a plain string', () => {
@@ -1797,7 +1816,8 @@ describe('e-cascader · attribute mutation after mount', () => {
 describe('e-cascader · validity and form participation', () => {
   it('mirrors required onto the trigger and honours required-message', () => {
     const el = mount<ECascader>(cascaderMarkup(`required`));
-    expect(casTrigger(el).getAttribute('aria-required')).toBe('true');
+    expect(casTrigger(el).hasAttribute('aria-required')).toBe(false);
+    expect(describedBy(casTrigger(el))).toBe('required');
     expect(el.checkValidity()).toBe(false);
     expect(el.validationMessage).toBe('Please select an option.');
 
@@ -1808,7 +1828,7 @@ describe('e-cascader · validity and form participation', () => {
     expect(el.checkValidity()).toBe(true);
 
     el.removeAttribute('required');
-    expect(casTrigger(el).getAttribute('aria-required')).toBe('false');
+    expect(casTrigger(el).hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('submits the comma-joined path and resets to default-value', () => {
@@ -1983,7 +2003,9 @@ describe('e-date-picker · pointer interaction', () => {
   it('falls back to the first day of a month that holds neither', () => {
     const el = mount<EDatePicker>(`<e-date-picker></e-date-picker>`);
     dpTrigger(el).click();
-    pressActive('PageUp');
+    el.querySelector<HTMLButtonElement>('[data-step="-1"]')!.click();
+    dpTrigger(el).click();
+    dpTrigger(el).click();
     expect(activeDay()).toBe('1');
   });
 
@@ -2058,7 +2080,8 @@ describe('e-date-picker · keyboard interaction', () => {
     }
 
     const el = mount<EDatePicker>(`<e-date-picker value="2026-01-15"></e-date-picker>`);
-    const ev = press(dpTrigger(el), 'Escape');
+    dpTrigger(el).focus();
+    const ev = pressActive('Escape');
     expect(ev.defaultPrevented).toBe(false);
     expect(dpPop(el).hidden).toBe(true);
   });
@@ -2207,7 +2230,8 @@ describe('e-date-picker · attribute mutation after mount', () => {
 describe('e-date-picker · validity and form participation', () => {
   it('mirrors required onto the trigger and honours required-message', () => {
     const el = mount<EDatePicker>(`<e-date-picker required></e-date-picker>`);
-    expect(dpTrigger(el).getAttribute('aria-required')).toBe('true');
+    expect(dpTrigger(el).hasAttribute('aria-required')).toBe(false);
+    expect(describedBy(dpTrigger(el))).toBe('required');
     expect(el.checkValidity()).toBe(false);
     expect(el.validationMessage).toBe('Please select a date.');
 
@@ -2218,7 +2242,7 @@ describe('e-date-picker · validity and form participation', () => {
     expect(el.checkValidity()).toBe(true);
 
     el.removeAttribute('required');
-    expect(dpTrigger(el).getAttribute('aria-required')).toBe('false');
+    expect(dpTrigger(el).hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('round-trips through FormData and resets to default-value', () => {
@@ -3015,16 +3039,32 @@ describe('e-tree · checkable mode', () => {
     expect(rowFor(el, 'x').getAttribute('aria-checked')).toBe('false');
   });
 
-  it('patches aria-checked on rows that predate the checkable switch', () => {
-    // `checkable` is not observed, so rows built before it was added carry no
-    // box element — the sync must patch aria-checked and skip the glyph.
+  it('adds and removes the boxes when checkable is switched after mount', () => {
     const el = mount<ETree>(`<e-tree data='${TREE_DATA}'></e-tree>`);
     expect(rowFor(el, 'readme').querySelector('.ink-tree__check')).toBeNull();
 
     el.setAttribute('checkable', '');
     el.setAttribute('checked', 'readme');
     expect(rowFor(el, 'readme').getAttribute('aria-checked')).toBe('true');
+    expect(checkGlyph(el, 'readme')).toBe(ICONS.check);
+    // Ahead of the label, where a tree built with `checkable` puts it.
+    expect(checkBox(el, 'readme').nextElementSibling!.className).toBe('ink-tree__label');
+
+    el.setAttribute('selectable', '');
+    expect(rowFor(el, 'readme').hasAttribute('aria-selected')).toBe(false);
+
+    el.removeAttribute('checkable');
+    expect(rowFor(el, 'readme').hasAttribute('aria-checked')).toBe(false);
     expect(rowFor(el, 'readme').querySelector('.ink-tree__check')).toBeNull();
+    rowFor(el, 'readme').click();
+    expect(rowFor(el, 'readme').getAttribute('aria-selected')).toBe('true');
+    expect(rowFor(el, 'src').getAttribute('aria-selected')).toBe('false');
+    // Rows created later follow the new mode too.
+    expander(el, 'src').click();
+    expect(rowFor(el, 'app').getAttribute('aria-selected')).toBe('false');
+
+    el.removeAttribute('selectable');
+    expect(rowFor(el, 'readme').hasAttribute('aria-selected')).toBe(false);
   });
 
   it('treats checkable="false" as absent', () => {
@@ -3080,10 +3120,9 @@ describe('e-upload · a rejected file is visible, not only invalid (v2.0.0)', ()
     });
     input.dispatchEvent(new Event('change', { bubbles: true }));
 
-    expect(el.checkValidity()).toBe(false);
     // The message alone left the user with an unchanged list and no cue.
     expect(drop(el).getAttribute('aria-invalid')).toBe('true');
-    expect(el.validationMessage).toBe('File "huge.bin" exceeds maximum size of 10 bytes.');
+    expect(uploadError(el)).toBe('File "huge.bin" exceeds maximum size of 10 bytes.');
   });
 
   it('reports the constraint in the element locale', () => {
@@ -3095,7 +3134,7 @@ describe('e-upload · a rejected file is visible, not only invalid (v2.0.0)', ()
     });
     input.dispatchEvent(new Event('change', { bubbles: true }));
 
-    expect(el.validationMessage).toBe('Höchstens 1 Datei(en) erlaubt.');
+    expect(uploadError(el)).toBe('Höchstens 1 Datei(en) erlaubt.');
   });
 });
 
@@ -3132,5 +3171,377 @@ describe('e-date-picker · localized grid (v2.0.0)', () => {
     // element down mid-upgrade.
     expect(dow(el)).toHaveLength(7);
     expect(el.querySelectorAll('.ink-datepicker__cell')).toHaveLength(42);
+  });
+});
+
+/* ===================================================================== *
+ * v2.1.0 — real input, visibility, naming and property accessors
+ * ===================================================================== */
+
+/** A popup inside a modal `<e-dialog>`, opened. */
+const inDialog = (html: string): { dialog: HTMLDialogElement; host: HTMLElement } => {
+  const el = mount(`<e-dialog open heading="Edit">${html}</e-dialog>`);
+  return { dialog: el.querySelector('dialog')!, host: el.querySelector('[data-picker]')! };
+};
+
+describe('pickers · real pointer input (v2.1.0)', () => {
+  it('e-select picks an option with the mouse', async () => {
+    const el = mount<ESelect>(`<e-select>${FRUITS}</e-select>`);
+    const detail = listen<{ value: string }>(el, 'e-change');
+    await userEvent.click(selTrigger(el));
+    expect(selMenu(el).checkVisibility()).toBe(true);
+
+    await userEvent.click(selOptions(el)[1]!);
+    expect(detail).toEqual([{ value: 'b' }]);
+    expect(el.value).toBe('b');
+    expect(selMenu(el).checkVisibility()).toBe(false);
+    expect(document.activeElement).toBe(selTrigger(el));
+  });
+
+  it('e-select stays open when a disabled option is pressed', async () => {
+    const el = mount<ESelect>(
+      `<e-select><e-option value="a" label="A" disabled></e-option></e-select>`,
+    );
+    await userEvent.click(selTrigger(el));
+    await userEvent.click(selOptions(el)[0]!, { force: true });
+    expect(selMenu(el).checkVisibility()).toBe(true);
+    expect(el.value).toBe('');
+  });
+
+  it('e-cascader hides its closed menu and picks a path with the mouse', async () => {
+    const el = mount<ECascader>(cascaderMarkup());
+    expect(casMenu(el).checkVisibility()).toBe(false);
+    expect(casMenu(el).getBoundingClientRect().height).toBe(0);
+
+    await userEvent.click(casTrigger(el));
+    expect(casMenu(el).checkVisibility()).toBe(true);
+    await userEvent.click(casItems(el, 0)[0]!);
+    await userEvent.click(casItems(el, 1)[1]!);
+    expect(el.value).toBe('eu,fr');
+    expect(casMenu(el).checkVisibility()).toBe(false);
+    expect(document.activeElement).toBe(casTrigger(el));
+  });
+
+  it('e-date-picker stays open when its title, weekday row or padding is pressed', async () => {
+    const el = mount<EDatePicker>(`<e-date-picker value="2026-01-15"></e-date-picker>`);
+    await userEvent.click(dpTrigger(el));
+    for (const target of [
+      el.querySelector('.ink-datepicker__nav-title')!,
+      el.querySelector('.ink-datepicker__dow')!,
+      dpCells(el).find((c) => c.disabled)!,
+    ]) {
+      await userEvent.click(target, { force: true });
+      expect(dpPop(el).checkVisibility()).toBe(true);
+    }
+
+    await userEvent.click(dpCell(el, 20));
+    expect(el.value).toBe('2026-01-20');
+    expect(dpPop(el).checkVisibility()).toBe(false);
+  });
+});
+
+describe('pickers · Escape inside a dialog (v2.1.0)', () => {
+  const cases = [
+    { name: 'e-select', html: `<e-select data-picker>${FRUITS}</e-select>`, popup: 'ul' },
+    {
+      name: 'e-cascader',
+      html: `<e-cascader data-picker data='[{"value":"a","label":"A"}]'></e-cascader>`,
+      popup: '.ink-cascader__menu',
+    },
+    {
+      name: 'e-date-picker',
+      html: `<e-date-picker data-picker></e-date-picker>`,
+      popup: '.ink-datepicker__pop',
+    },
+  ];
+  for (const { name, html, popup } of cases) {
+    it(`${name} closes itself first, the dialog only on the next press`, async () => {
+      const { dialog, host } = inDialog(html);
+      host.querySelector('button')!.focus();
+      await userEvent.keyboard('{ArrowDown}');
+      expect(host.querySelector(popup)!.checkVisibility()).toBe(true);
+
+      await userEvent.keyboard('{Escape}');
+      expect(host.querySelector(popup)!.checkVisibility()).toBe(false);
+      expect(dialog.open).toBe(true);
+
+      await userEvent.keyboard('{Escape}');
+      expect(dialog.open).toBe(false);
+    });
+  }
+});
+
+describe('pickers · name and description (v2.1.0)', () => {
+  for (const [tag, inner] of [
+    ['e-select', '<e-option value="v" label="Shown"></e-option>'],
+    ['e-cascader', ''],
+    ['e-date-picker', ''],
+  ] as const) {
+    const attrs = {
+      'e-select': 'value="v"',
+      'e-cascader': `value="v" data='[{"value":"v","label":"Shown"}]'`,
+      'e-date-picker': 'value="2026-01-15"',
+    }[tag];
+    const shown = tag === 'e-date-picker' ? '2026-01-15' : 'Shown';
+
+    it(`${tag} speaks the host label, the value, the hint and required`, async () => {
+      const el = mount(
+        `<div><p id="hint">Hint text</p><${tag} ${attrs} aria-label="Field" aria-describedby="hint" required>${inner}</${tag}></div>`,
+      ).querySelector<HTMLElement>(tag)!;
+      const trigger = page.elementLocator(el).getByRole('button', { name: `Field ${shown}` });
+      await expect.element(trigger).toBeInTheDocument();
+      const button = trigger.element();
+      expect(describedBy(button)).toBe('Hint text required');
+
+      // Both halves keep following the host.
+      el.setAttribute('aria-label', 'Renamed');
+      el.removeAttribute('aria-describedby');
+      await expect
+        .element(page.elementLocator(el).getByRole('button', { name: `Renamed ${shown}` }))
+        .toBeInTheDocument();
+      expect(describedBy(button)).toBe('required');
+      el.removeAttribute('required');
+      expect(button.hasAttribute('aria-describedby')).toBe(false);
+    });
+  }
+
+  it('e-select names its open listbox after the field, or the placeholder', async () => {
+    const el = mount<ESelect>(`<e-select placeholder="Fruit?">${FRUITS}</e-select>`);
+    expect(selMenu(el).getAttribute('aria-label')).toBe('Fruit?');
+    el.setAttribute('placeholder', 'Which?');
+    expect(selMenu(el).getAttribute('aria-label')).toBe('Which?');
+    el.setAttribute('aria-label', 'Fruit');
+    await settle();
+    expect(selMenu(el).getAttribute('aria-label')).toBe('Fruit');
+  });
+
+  it('e-time-picker names the group and leaves the cells their own names', async () => {
+    const el = mount<ETimePicker>(`<e-time-picker aria-label="Departure"></e-time-picker>`);
+    await expect
+      .element(page.elementLocator(el).getByRole('group', { name: 'Departure' }))
+      .toBeInTheDocument();
+    expect(tpCell(el, 'h').getAttribute('aria-label')).toBe('Hours');
+  });
+
+  it('e-tree-select keeps name and required state across a data change', async () => {
+    const el = mount<ETreeSelect>(
+      `<e-tree-select aria-label="Path" required data='${TREE_DATA}'></e-tree-select>`,
+    );
+    el.setAttribute('data', '[{"value":"only","label":"Only"}]');
+    const tree = page.elementLocator(el).getByRole('tree', { name: 'Path' });
+    await expect.element(tree).toBeInTheDocument();
+    expect(tree.element().getAttribute('aria-required')).toBe('true');
+  });
+
+  it('tree rows are named by their label alone', async () => {
+    for (const tag of ['e-tree', 'e-tree-select']) {
+      const el = mount(`<${tag} data='${TREE_DATA}'></${tag}>`);
+      await expect
+        .element(page.elementLocator(el).getByRole('treeitem', { name: 'src', exact: true }))
+        .toBeInTheDocument();
+    }
+  });
+});
+
+describe('pickers · localized strings (v2.1.0)', () => {
+  it('render no English under lang="de"', () => {
+    const sel = mount<ESelect>(`<e-select lang="de"></e-select>`);
+    expect(selLabel(sel)).toBe('Auswählen…');
+    const cas = mount<ECascader>(`<e-cascader lang="de"></e-cascader>`);
+    expect(casChain(cas)).toEqual(['Auswählen…']);
+    expect(casCols(cas)[0]!.getAttribute('aria-label')).toBe('Auswählen… Ebene 1');
+
+    const time = mount<ETimePicker>(`<e-time-picker lang="de"></e-time-picker>`);
+    expect(
+      [...time.querySelectorAll('[aria-label]')].map((n) => n.getAttribute('aria-label')),
+    ).toEqual(['Stunde vor', 'Stunde zurück', 'Stunden', 'Minuten', 'Minute vor', 'Minute zurück']);
+  });
+
+  it('e-date-picker re-labels itself when locale changes after mount', () => {
+    const el = mount<EDatePicker>(
+      `<e-date-picker locale="en" value="2026-03-15" required></e-date-picker>`,
+    );
+    el.setAttribute('locale', 'de');
+    expect(dpPop(el).getAttribute('aria-label')).toBe('Datum auswählen');
+    expect(dpTitle(el)).toBe('März 2026');
+    expect(el.querySelector('[data-step="1"]')!.getAttribute('aria-label')).toBe('Nächster Monat');
+    expect(describedBy(dpTrigger(el))).toBe('Pflichtfeld');
+  });
+
+  it('e-date-picker rotates its columns when week-start changes after mount', () => {
+    const el = mount<EDatePicker>(`<e-date-picker locale="en" value="2026-04-26"></e-date-picker>`);
+    expect(dpCells(el).indexOf(dpCell(el, 1))).toBe(3);
+    el.setAttribute('week-start', '1');
+    expect(dpCells(el).indexOf(dpCell(el, 1))).toBe(2);
+    expect(el.querySelector('.ink-datepicker__dow')!.textContent).toBe('M');
+  });
+});
+
+describe('pickers · default-value at mount (v2.1.0)', () => {
+  const cases: [tag: string, dflt: string, extra: string, inner: string][] = [
+    ['e-select', 'b', '', FRUITS],
+    ['e-date-picker', '2026-02-03', '', ''],
+    ['e-time-picker', '07:15', '', ''],
+    ['e-cascader', 'eu,de', `data='${GEO}'`, ''],
+    ['e-tree-select', 'readme', `data='${TREE_DATA}'`, ''],
+  ];
+  for (const [tag, dflt, extra, inner] of cases) {
+    it(`${tag} starts where a form reset takes it`, () => {
+      const form = mount<HTMLFormElement>(
+        `<form><${tag} name="f" default-value="${dflt}" ${extra}>${inner}</${tag}></form>`,
+      );
+      const el = form.querySelector<HTMLElement & { value: string }>(tag)!;
+      expect(el.value).toBe(dflt);
+      expect(new FormData(form).get('f')).toBe(dflt);
+      el.value = '';
+      form.reset();
+      expect(el.value).toBe(dflt);
+    });
+  }
+});
+
+describe('pickers · JSON data as properties (v2.1.0)', () => {
+  const NODES = [{ value: 'p', label: 'P', children: [{ value: 'c', label: 'C' }] }];
+  type WithData = HTMLElement & { data: unknown; options?: unknown };
+
+  for (const tag of ['e-cascader', 'e-tree-select', 'e-tree']) {
+    it(`${tag} accepts objects before and after connect`, () => {
+      const el = document.createElement(tag) as WithData;
+      expect(el.data).toEqual([]);
+      el.data = NODES;
+      expect(el.data).toEqual(NODES);
+      const wrap = mount('<div></div>');
+      wrap.appendChild(el);
+      expect(el.textContent).toContain('P');
+
+      el.data = '[{"value":"q","label":"Q"}]';
+      expect(el.data).toEqual([{ value: 'q', label: 'Q' }]);
+      expect(el.textContent).toContain('Q');
+
+      el.data = null;
+      expect(el.hasAttribute('data')).toBe(false);
+      expect(el.data).toEqual([]);
+    });
+  }
+
+  it('options is the same tree under its alias', () => {
+    for (const tag of ['e-cascader', 'e-tree-select']) {
+      const el = mount<WithData>(`<${tag}></${tag}>`);
+      el.options = NODES;
+      expect(el.options).toEqual(NODES);
+      expect(el.data).toEqual(NODES);
+    }
+  });
+});
+
+describe('e-tree-select · selection inside a collapsed branch (v2.1.0)', () => {
+  it('expands the ancestors for an initial, a later and a late-loaded value', () => {
+    const initial = mount<ETreeSelect>(
+      `<e-tree-select data='${TREE_DATA}' value="b"></e-tree-select>`,
+    );
+    expect(rowFor(initial, 'b').checkVisibility()).toBe(true);
+    expect(rowFor(initial, 'b').getAttribute('aria-selected')).toBe('true');
+    expect(tabStops(initial)).toEqual(['b']);
+
+    const later = mount<ETreeSelect>(
+      `<e-tree-select data='${TREE_DATA}' default-expanded="src"></e-tree-select>`,
+    );
+    later.value = 'a';
+    expect(rowFor(later, 'a').checkVisibility()).toBe(true);
+    // Selecting the branch itself does not open it.
+    const branch = mount<ETreeSelect>(
+      `<e-tree-select data='${TREE_DATA}' value="src"></e-tree-select>`,
+    );
+    expect(rowFor(branch, 'src').getAttribute('aria-expanded')).toBe('false');
+
+    const lazy = mount<ETreeSelect>(`<e-tree-select value="a"></e-tree-select>`);
+    lazy.setAttribute('data', TREE_DATA);
+    expect(rowFor(lazy, 'a').checkVisibility()).toBe(true);
+  });
+});
+
+describe('e-select · native type-ahead and change semantics (v2.1.0)', () => {
+  const CITIES = `
+    <e-option value="ba" label="Banana"></e-option>
+    <e-option value="bc" label="BC Ferries"></e-option>
+    <e-option value="bct" label="BC Transit"></e-option>`;
+
+  it('matches quickly typed characters as one prefix, space included', async () => {
+    const el = mount<ESelect>(`<e-select>${CITIES}</e-select>`);
+    selTrigger(el).focus();
+    await userEvent.keyboard('bc');
+    expect(el.value).toBe('bc');
+    await userEvent.keyboard(' t');
+    expect(el.value).toBe('bct');
+    expect(selMenu(el).checkVisibility()).toBe(false);
+  });
+
+  it('starts over after a pause', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    try {
+      const el = mount<ESelect>(`<e-select>${FRUITS}</e-select>`);
+      press(selTrigger(el), 'c');
+      now.mockReturnValue(2000);
+      press(selTrigger(el), 'b');
+      expect(el.value).toBe('b');
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('fires no e-change when the current option is picked again', async () => {
+    const el = mount<ESelect>(`<e-select value="b">${FRUITS}</e-select>`);
+    const detail = listen<{ value: string }>(el, 'e-change');
+    await userEvent.click(selTrigger(el));
+    await userEvent.click(selOptions(el)[1]!);
+    expect(detail).toEqual([]);
+    expect(selMenu(el).checkVisibility()).toBe(false);
+  });
+});
+
+describe('e-date-picker · grid arithmetic (v2.1.0)', () => {
+  const page31 = (value: string, key: string, init?: KeyboardEventInit): string => {
+    const el = mount<EDatePicker>(`<e-date-picker value="${value}"></e-date-picker>`);
+    dpTrigger(el).click();
+    pressActive(key, init);
+    const focused = document.activeElement!;
+    expect(dpCells(el).filter((c) => c.tabIndex === 0)).toEqual([focused]);
+    pressActive('Enter');
+    return el.value;
+  };
+
+  it('clamps a paged day to the last one of the target month', () => {
+    expect(page31('2026-01-31', 'PageDown')).toBe('2026-02-28');
+    expect(page31('2026-03-31', 'PageUp')).toBe('2026-02-28');
+    expect(page31('2026-01-15', 'PageDown')).toBe('2026-02-15');
+  });
+
+  it('pages by year with Shift', () => {
+    expect(page31('2024-02-29', 'PageDown', { shiftKey: true })).toBe('2025-02-28');
+    expect(page31('2026-01-15', 'PageUp', { shiftKey: true })).toBe('2025-01-15');
+  });
+
+  it('keeps a year below 100', () => {
+    const el = mount<EDatePicker>(`<e-date-picker value="0050-03-15"></e-date-picker>`);
+    dpTrigger(el).click();
+    dpCell(el, 10).click();
+    expect(el.value).toBe('0050-03-10');
+  });
+
+  it('writes only what changed when the value moves by a day', async () => {
+    const el = mount<EDatePicker>(`<e-date-picker value="2026-01-15"></e-date-picker>`);
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((batch) => records.push(...batch));
+    observer.observe(el, { attributes: true, childList: true, characterData: true, subtree: true });
+    el.value = '2026-01-16';
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    // Host value, trigger text, and selection + tab stop on two cells.
+    expect(records.length).toBeLessThanOrEqual(6);
+  });
+
+  it('shows the calendar icon', () => {
+    const el = mount<EDatePicker>(`<e-date-picker></e-date-picker>`);
+    expect(dpTrigger(el).querySelector('svg path')!.getAttribute('d')).toBe(ICONS.calendar);
   });
 });

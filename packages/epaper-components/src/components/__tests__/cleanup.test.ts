@@ -151,66 +151,72 @@ describe('disconnect/reconnect behaviour', () => {
   });
 });
 
-const countDocListeners = (): number => {
-  return 0;
+/**
+ * Records every listener that is live on `document` and `window` from here on,
+ * by the identity the platform uses (type, listener, capture), so a removal
+ * with the wrong function or phase does not count as one.
+ */
+const trackGlobalListeners = (): { live: () => string[]; restore: () => void } => {
+  const live = new Map<string, number>();
+  const ids = new Map<unknown, number>();
+  const restores: Array<() => void> = [];
+  const targets: Array<[string, EventTarget]> = [
+    ['document', document],
+    ['window', window],
+  ];
+  for (const [name, target] of targets) {
+    const { addEventListener, removeEventListener } = target;
+    const keyOf = (args: Parameters<EventTarget['removeEventListener']>): string => {
+      const [type, listener, options] = args;
+      if (!ids.has(listener)) ids.set(listener, ids.size);
+      const capture = typeof options === 'object' ? !!options.capture : !!options;
+      return `${name}:${type}#${ids.get(listener)}${capture ? ':capture' : ''}`;
+    };
+    target.addEventListener = (...args: Parameters<EventTarget['addEventListener']>) => {
+      live.set(keyOf(args), 1);
+      addEventListener.apply(target, args);
+    };
+    target.removeEventListener = (...args: Parameters<EventTarget['removeEventListener']>) => {
+      live.delete(keyOf(args));
+      removeEventListener.apply(target, args);
+    };
+    restores.push(() => Object.assign(target, { addEventListener, removeEventListener }));
+  }
+  return { live: () => [...live.keys()], restore: () => restores.forEach((fn) => fn()) };
 };
 
 describe('global listener cleanup', () => {
-  it('e-dropdown removes document listeners on disconnect', () => {
-    let added = 0;
-    let removed = 0;
-    const origAdd = document.addEventListener;
-    const origRemove = document.removeEventListener;
-    document.addEventListener = function (...args: Parameters<typeof origAdd>) {
-      added++;
-      return origAdd.apply(this, args);
-    };
-    document.removeEventListener = function (...args: Parameters<typeof origRemove>) {
-      removed++;
-      return origRemove.apply(this, args);
-    };
-
-    try {
-      const el = document.createElement('e-dropdown');
-      el.innerHTML = `<e-button slot="trigger">Open</e-button>`;
-      document.body.appendChild(el);
-      const addedAfterMount = added;
-      el.remove();
-      // At least the same number of listeners removed as added during mount.
-      expect(added - removed).toBe(0);
-      expect(addedAfterMount).toBeGreaterThan(0);
-    } finally {
-      document.addEventListener = origAdd;
-      document.removeEventListener = origRemove;
-    }
-    void countDocListeners();
-  });
-
-  it('e-select removes document listeners on disconnect', () => {
-    let added = 0;
-    let removed = 0;
-    const origAdd = document.addEventListener;
-    const origRemove = document.removeEventListener;
-    document.addEventListener = function (...args: Parameters<typeof origAdd>) {
-      added++;
-      return origAdd.apply(this, args);
-    };
-    document.removeEventListener = function (...args: Parameters<typeof origRemove>) {
-      removed++;
-      return origRemove.apply(this, args);
-    };
-
-    try {
-      const el = document.createElement('e-select');
-      el.innerHTML = `<e-option value="a" label="A"></e-option>`;
-      document.body.appendChild(el);
-      el.remove();
-      expect(added - removed).toBe(0);
-    } finally {
-      document.addEventListener = origAdd;
-      document.removeEventListener = origRemove;
-    }
-  });
+  it.each([
+    ['e-dropdown', '<e-dropdown-item label="A"></e-dropdown-item>', '[data-trigger]', {}],
+    ['e-select', '<e-option value="a" label="A"></e-option>', '.ink-select__trigger', {}],
+    ['e-cascader', '', '[data-trigger]', { options: '[{"value":"a","label":"A"}]' }],
+    ['e-date-picker', '', '[data-trigger]', { value: '2026-04-26' }],
+    ['e-popover', '<button slot="trigger">Open</button>Body', 'button', { heading: 'Status' }],
+    ['e-popconfirm', '<button slot="trigger">Open</button>', 'button', { message: 'Sure?' }],
+    ['e-dialog', 'Body', null, { heading: 'Remove?', open: '' }],
+  ] as Array<[string, string, string | null, Record<string, string>]>)(
+    '%s leaves no document or window listener behind, even when removed while open',
+    async (tag, html, trigger, attrs) => {
+      const tracker = trackGlobalListeners();
+      try {
+        const el = document.createElement(tag);
+        el.innerHTML = html;
+        for (const [name, value] of Object.entries(attrs)) el.setAttribute(name, value);
+        for (let cycle = 0; cycle < 3; cycle++) {
+          document.body.appendChild(el);
+          if (trigger) el.querySelector<HTMLElement>(trigger)!.click();
+          // `<dialog>` needs no global listener; everything else closes on an
+          // outside press, so an empty list here would mean a blind tracker.
+          if (tag !== 'e-dialog') expect(tracker.live()).not.toEqual([]);
+          el.remove();
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          expect(tracker.live()).toEqual([]);
+        }
+      } finally {
+        tracker.restore();
+      }
+    },
+  );
 
   it('e-menu removes its listeners on disconnect and uses string aria-current', () => {
     let added = 0;
@@ -422,37 +428,6 @@ describe('global listener cleanup', () => {
     } finally {
       window.addEventListener = origAdd;
       window.removeEventListener = origRemove;
-    }
-  });
-
-  it.each([
-    { tag: 'e-cascader', attr: 'options', value: '[{"value":"a","label":"A"}]' },
-    { tag: 'e-date-picker', attr: 'value', value: '2026-04-26' },
-    { tag: 'e-popover', attr: 'heading', value: 'Status' },
-    { tag: 'e-popconfirm', attr: 'message', value: 'Sure?' },
-  ])('$tag removes its document listener(s) on disconnect', ({ tag, attr, value }) => {
-    let added = 0;
-    let removed = 0;
-    const origAdd = document.addEventListener;
-    const origRemove = document.removeEventListener;
-    document.addEventListener = function (...args: Parameters<typeof origAdd>) {
-      added++;
-      return origAdd.apply(this, args);
-    };
-    document.removeEventListener = function (...args: Parameters<typeof origRemove>) {
-      removed++;
-      return origRemove.apply(this, args);
-    };
-
-    try {
-      const el = document.createElement(tag);
-      el.setAttribute(attr, value);
-      document.body.appendChild(el);
-      el.remove();
-      expect(added - removed).toBe(0);
-    } finally {
-      document.addEventListener = origAdd;
-      document.removeEventListener = origRemove;
     }
   });
 

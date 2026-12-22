@@ -11,6 +11,8 @@ import { BaseFormControl } from '../../core/base-form-control';
  * Form-associated: participates in `<form>` submission and FormData.
  *
  * @attr {string} [value='00:00'] - Current time in `HH:MM` format. Wraps around the 24-hour and 60-minute boundaries.
+ * @attr {string} [default-value] - Initial time in `HH:MM` format. Applied at mount when `value` is absent
+ *   (since v2.1.0), and restored by a form reset.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
  * @attr {boolean} [disabled] - Disables interaction: both spinbuttons leave the tab flow, the
  *   stepper buttons are inert and no click or key changes the time. Presence alone disables, per
@@ -18,6 +20,9 @@ import { BaseFormControl } from '../../core/base-form-control';
  *   by a surrounding `<fieldset disabled>`.
  * @attr {boolean} [required] - Requires a valid time value. The default `00:00` satisfies this constraint.
  * @attr {string} [required-message] - Message reported when no required time is selected.
+ * @attr {string} [aria-label] - Accessible name, forwarded to the group around the two spinbuttons. (since v2.1.0)
+ * @attr {string} [aria-labelledby] - Ids naming the control, forwarded like `aria-label`. (since v2.1.0)
+ * @attr {string} [aria-describedby] - Ids describing the control, forwarded to the group. (since v2.1.0)
  *
  * @fires {CustomEvent<{value: string}>} e-change - Fired when the user changes the time. `value` is `HH:MM`.
  *
@@ -34,6 +39,8 @@ export class ETimePicker extends BaseFormControl {
 
   connectedCallback() {
     if (!this._wired) {
+      const dflt = this.getAttribute('default-value');
+      if (dflt !== null && !this.hasAttribute('value')) this.setAttribute('value', dflt);
       this._wired = true;
       const initial = this._normalize(this.getAttribute('value'));
       this._value = initial;
@@ -111,7 +118,7 @@ export class ETimePicker extends BaseFormControl {
       up.className = 'ink-timepicker__step ink-timepicker__step--top';
       up.dataset['axis'] = axis;
       up.dataset['dir'] = '1';
-      up.setAttribute('aria-label', axis === 'h' ? 'Hour up' : 'Minute up');
+      up.setAttribute('aria-label', t(this, axis === 'h' ? 'hourUp' : 'minuteUp'));
       up.tabIndex = -1;
       up.innerHTML = iconSvg('chevU', 14);
       const dn = document.createElement('button');
@@ -119,7 +126,7 @@ export class ETimePicker extends BaseFormControl {
       dn.className = 'ink-timepicker__step';
       dn.dataset['axis'] = axis;
       dn.dataset['dir'] = '-1';
-      dn.setAttribute('aria-label', axis === 'h' ? 'Hour down' : 'Minute down');
+      dn.setAttribute('aria-label', t(this, axis === 'h' ? 'hourDown' : 'minuteDown'));
       dn.tabIndex = -1;
       dn.innerHTML = iconSvg('chevD', 14);
       col.appendChild(up);
@@ -133,7 +140,7 @@ export class ETimePicker extends BaseFormControl {
       cell.dataset['cell'] = axis;
       cell.tabIndex = 0;
       cell.setAttribute('role', 'spinbutton');
-      cell.setAttribute('aria-label', axis === 'h' ? 'Hours' : 'Minutes');
+      cell.setAttribute('aria-label', t(this, axis === 'h' ? 'hours' : 'minutes'));
       cell.setAttribute('aria-valuemin', '0');
       cell.setAttribute('aria-valuemax', String(max));
       cell.setAttribute('aria-valuenow', String(val));
@@ -152,6 +159,9 @@ export class ETimePicker extends BaseFormControl {
 
     const wrap = document.createElement('div');
     wrap.className = 'ink-timepicker';
+    // The two cells keep their own names ("Hours", "Minutes"); the field's
+    // name belongs to the group around them.
+    wrap.setAttribute('role', 'group');
     wrap.appendChild(makeSteppers('h'));
     wrap.appendChild(hCell);
     wrap.appendChild(sep);

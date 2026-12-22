@@ -28,6 +28,36 @@ export const esc = (s: unknown): string =>
 export const html = (strings: TemplateStringsArray, ...values: unknown[]): string =>
   strings.reduce<string>((acc, s, i) => acc + s + (i < values.length ? esc(values[i]) : ''), '');
 
+/**
+ * Schemes that run or carry script when a link is followed. Everything else is
+ * left alone: `mailto:`, `tel:`, `sms:`, `blob:` and a kiosk shell's own
+ * deep-link scheme are ordinary link targets.
+ */
+const SCRIPT_SCHEMES = new Set(['javascript:', 'vbscript:', 'data:']);
+
+/**
+ * Return `url` when it is safe to write into an `href`, else `null`.
+ *
+ * The scheme is read by the platform's own URL parser rather than a pattern,
+ * because that parser also drops the leading whitespace, embedded tabs and
+ * mixed case (`" Java\tScript:"`) a pattern has to be taught about one by one.
+ *
+ * For link targets only. An `<img src>` never executes a script URL, so image
+ * components write their source through unfiltered.
+ */
+export function safeUrl(url: string | null): string | null {
+  if (url == null) return null;
+  let scheme: string;
+  try {
+    scheme = new URL(url).protocol;
+  } catch {
+    // No scheme of its own, so it resolves against the page and cannot be a
+    // script URL.
+    return url;
+  }
+  return SCRIPT_SCHEMES.has(scheme) ? null : url;
+}
+
 export const boolAttr = (el: Element, name: string): boolean =>
   el.hasAttribute(name) && el.getAttribute(name) !== 'false';
 
@@ -78,13 +108,28 @@ export function clampedNumAttr(
 export const EpaperElement: typeof HTMLElement =
   typeof HTMLElement === 'undefined' ? (Object as unknown as typeof HTMLElement) : HTMLElement;
 
+/** Tags already reported by {@link define}, so each collision warns once. */
+const COLLISIONS = new Set<string>();
+
 /**
  * Register a custom element, once. Silently does nothing where there is no
  * `customElements` registry — see {@link EpaperElement} for why.
+ *
+ * The first registration wins. A *different* constructor under a taken name
+ * means a second copy of the library (or a foreign element) is on the page and
+ * half of it is not running, so that case is reported once per tag.
  */
 export const define = (name: string, ctor: CustomElementConstructor): void => {
   if (typeof customElements === 'undefined') return;
-  if (!customElements.get(name)) customElements.define(name, ctor);
+  const existing = customElements.get(name);
+  if (!existing) {
+    customElements.define(name, ctor);
+  } else if (existing !== ctor && !COLLISIONS.has(name)) {
+    COLLISIONS.add(name);
+    console.warn(
+      `[epaper-components] <${name}> is already registered by a different class; keeping the first one. Is the library loaded twice?`,
+    );
+  }
 };
 
 /** Unique-enough DOM id for an aria relationship, drawn from the platform CSPRNG. */
@@ -365,7 +410,9 @@ export function patchBoolAttr(el: Element, name: string, on: boolean): void {
 /**
  * Maintain a single class with the given `prefix` (e.g. `ink-btn--`). Removes
  * any existing class starting with `prefix` and adds `prefix + modifier` when
- * `modifier` is non-null. Other classes are preserved.
+ * `modifier` is non-null. Other classes are preserved. A modifier containing
+ * whitespace cannot be a class token — `classList.add` throws on it — and is
+ * treated as absent.
  */
 export function patchClassModifier(el: Element, prefix: string, modifier: string | null): void {
   // Snapshot first: classList is live, so removing during iteration would skip
@@ -373,7 +420,7 @@ export function patchClassModifier(el: Element, prefix: string, modifier: string
   // one attribute mutation instead of one per stale class.
   const stale = [...el.classList].filter((c) => c.startsWith(prefix) && c !== prefix + modifier);
   if (stale.length > 0) el.classList.remove(...stale);
-  if (modifier && !el.classList.contains(prefix + modifier)) {
+  if (modifier && !/\s/.test(modifier) && !el.classList.contains(prefix + modifier)) {
     el.classList.add(prefix + modifier);
   }
 }

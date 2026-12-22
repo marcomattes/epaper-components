@@ -2,7 +2,7 @@
 // every caller depends on: the locale is read from the element's own context,
 // and malformed input degrades to plain output instead of throwing into a
 // component's render path.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   formatDate,
   formatMoneyParts,
@@ -49,6 +49,19 @@ describe('resolveLocale', () => {
   it('ignores a blank locale attribute', () => {
     expect(resolveLocale(el('<span locale="   "></span>'))).toBeUndefined();
   });
+
+  it('reads the POSIX spelling a CMS writes as the tag it means', () => {
+    expect(resolveLocale(el('<span locale="de_DE"></span>'))).toBe('de-DE');
+    document.documentElement.lang = 'fr_CA';
+    expect(resolveLocale(el())).toBe('fr-CA');
+  });
+
+  it('skips a malformed tag in favour of the next source and never returns one', () => {
+    const node = el('<div lang="fr"><span locale="not a locale"></span></div>');
+    expect(resolveLocale(node.querySelector('span')!)).toBe('fr');
+    document.documentElement.lang = '-';
+    expect(resolveLocale(el('<span locale="x"></span>'))).toBeUndefined();
+  });
 });
 
 describe('formatNumber', () => {
@@ -80,7 +93,7 @@ describe('formatNumber', () => {
     expect(formatNumber(el(), Number.POSITIVE_INFINITY)).toBe('');
   });
 
-  it('falls back rather than throwing on a malformed locale', () => {
+  it('formats with the default locale on a malformed one', () => {
     expect(formatNumber(el('<span locale="not a locale"></span>'), 3.5, { precision: 1 })).toBe(
       '3.5',
     );
@@ -126,10 +139,10 @@ describe('formatDate', () => {
     ).toBe('08/28/2026');
   });
 
-  it('falls back to ISO rather than throwing on a malformed locale', () => {
-    // Intl rejects a malformed language tag outright; a display component must
-    // not take the page down over a typo in an attribute.
-    expect(formatDate(el('<span locale="not a locale"></span>'), '2026-08-28T00:00:00Z')).toBe(
+  it('falls back to ISO rather than throwing on an unsupported option combination', () => {
+    // `Intl` refuses `dateStyle` next to a single field; a display component
+    // must not take the page down over it.
+    expect(formatDate(el(), '2026-08-28T00:00:00Z', { dateStyle: 'medium', year: 'numeric' })).toBe(
       '2026-08-28T00:00:00.000Z',
     );
   });
@@ -182,8 +195,8 @@ describe('weekdayLabels', () => {
     expect(labels[6]).toBe('Saturday');
   });
 
-  it('falls back to the English narrow set on a malformed locale', () => {
-    expect(weekdayLabels(el('<span locale="not a locale"></span>'))).toEqual([
+  it('falls back to the English narrow set on an unsupported format', () => {
+    expect(weekdayLabels(el(), 0, 'bogus' as 'narrow')).toEqual([
       'S',
       'M',
       'T',
@@ -201,8 +214,8 @@ describe('monthLabel', () => {
     expect(monthLabel(el('<span locale="en-US"></span>'), 0, 2026)).toBe('January');
   });
 
-  it('falls back to the month number on a malformed locale', () => {
-    expect(monthLabel(el('<span locale="not a locale"></span>'), 0, 2026)).toBe('1');
+  it('falls back to the month number on an unsupported format', () => {
+    expect(monthLabel(el(), 0, 2026, 'bogus' as 'long')).toBe('1');
   });
 });
 
@@ -327,20 +340,41 @@ describe('precision is clamped before it reaches Intl or toFixed (v2.0.0)', () =
   });
 });
 
-describe('the fallback keeps the shape the caller asked for (v2.0.0)', () => {
-  const bad = (): HTMLElement => {
+describe('a POSIX locale tag formats like its BCP-47 spelling', () => {
+  const posix = (): HTMLElement => {
     const host = document.createElement('span');
-    // `de_DE` with an underscore is what a CMS writes; `Intl` throws on it.
     host.setAttribute('locale', 'de_DE');
     return host;
   };
 
-  it('keeps the percent sign when the locale is malformed', () => {
-    expect(formatNumber(bad(), 0.3, { percent: true })).toBe('30%');
+  it('keeps the percent sign', () => {
+    expect(formatNumber(posix(), 0.3, { percent: true })).toBe('30\u00a0%');
   });
 
-  it('keeps the currency code when the locale is malformed', () => {
-    expect(formatNumber(bad(), 12, { currency: 'EUR' })).toBe('12 EUR');
+  it('keeps the currency symbol', () => {
+    expect(formatNumber(posix(), 12, { currency: 'EUR' })).toBe('12,00\u00a0€');
+  });
+});
+
+describe('formatNumber without Intl support for the request keeps its shape', () => {
+  it('keeps the percent sign, the precision and the currency code', () => {
+    const spy = vi.spyOn(Intl, 'NumberFormat').mockImplementation(function () {
+      throw new RangeError('unsupported');
+    });
+    try {
+      expect(formatNumber(el(), 0.3, { percent: true })).toBe('30%');
+      expect(formatNumber(el(), 3.5)).toBe('3.5');
+      expect(formatNumber(el(), 3.5, { precision: 2 })).toBe('3.50');
+      expect(formatNumber(el(), 12, { currency: 'EUR' })).toBe('12 EUR');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('formatRelativeTime falls back on an invalid date', () => {
+  it('does not throw', () => {
+    expect(formatRelativeTime(el(), new Date(Number.NaN))).toBe('NaN second');
   });
 });
 

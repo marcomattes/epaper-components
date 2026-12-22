@@ -1,4 +1,15 @@
-import { boolAttr, define, EpaperElement, patchBoolAttr, patchClassModifier } from '../../core/dom';
+import {
+  boolAttr,
+  define,
+  EpaperElement,
+  patchAttr,
+  patchBoolAttr,
+  patchClassModifier,
+  safeUrl,
+} from '../../core/dom';
+
+/** Submission attributes the inner native button carries verbatim. */
+const FORWARDED = ['name', 'value', 'form', 'formenctype', 'formmethod', 'formtarget'];
 
 /**
  * @summary Primary button with three visual variants.
@@ -6,13 +17,23 @@ import { boolAttr, define, EpaperElement, patchBoolAttr, patchClassModifier } fr
  *
  * Children are used as the button label.
  *
- * Form-associated: when placed inside a `<form>`, `type="submit"` triggers
- * `form.requestSubmit()` and `type="reset"` triggers `form.reset()`.
+ * Renders a native `<button>` that carries `type`, `name`, `value` and the
+ * `form*` attributes, so `type="submit"` is the form's default button (Enter in
+ * a field submits), arrives as `event.submitter`, and contributes its
+ * `name`/`value`. `preventDefault()` on the click cancels the submission.
  *
  * @attr {'primary'|'secondary'|'destructive'} [variant='secondary'] - Visual style.
  * @attr {'button'|'submit'|'reset'} [type='button'] - Submit behaviour inside a form.
  * @attr {boolean} [disabled] - Disables interaction and dims the control.
  * @attr {boolean} [autofocus] - Focuses the inner button on connect.
+ * @attr {string} [name] - Submitted together with `value` when this button submits the form. (since v2.1.0)
+ * @attr {string} [value] - Submitted under `name` when this button submits the form. (since v2.1.0)
+ * @attr {string} [form] - Id of the form to act on, when it is not an ancestor. (since v2.1.0)
+ * @attr {string} [formaction] - Overrides the form's `action`. Only http(s) and relative URLs apply. (since v2.1.0)
+ * @attr {string} [formmethod] - Overrides the form's `method`. (since v2.1.0)
+ * @attr {string} [formenctype] - Overrides the form's `enctype`. (since v2.1.0)
+ * @attr {string} [formtarget] - Overrides the form's `target`. (since v2.1.0)
+ * @attr {boolean} [formnovalidate] - Submits without constraint validation. (since v2.1.0)
  *
  * @fires {CustomEvent<{originalEvent: MouseEvent}>} e-click - Fired when the button is activated and not disabled.
  *
@@ -22,7 +43,14 @@ import { boolAttr, define, EpaperElement, patchBoolAttr, patchClassModifier } fr
 export class EButton extends EpaperElement {
   static readonly formAssociated = true;
   // `autofocus` is not observed — it only applies at mount time.
-  static readonly observedAttributes = ['variant', 'disabled'];
+  static readonly observedAttributes = [
+    'variant',
+    'disabled',
+    'type',
+    'formaction',
+    'formnovalidate',
+    ...FORWARDED,
+  ];
 
   private readonly internals: ElementInternals;
   private _wired = false;
@@ -49,6 +77,25 @@ export class EButton extends EpaperElement {
     this.setAttribute('type', v);
   }
 
+  /** Mirrors the `disabled` attribute. (since v2.1.0) */
+  get disabled(): boolean {
+    return boolAttr(this, 'disabled');
+  }
+  set disabled(v: boolean) {
+    if (v) this.setAttribute('disabled', '');
+    else this.removeAttribute('disabled');
+  }
+
+  /** Activate the inner button, as a user press would. */
+  override click(): void {
+    this._btn?.click();
+  }
+
+  /** Focus the inner button; the host itself takes no focus. */
+  override focus(options?: FocusOptions): void {
+    this._btn?.focus(options);
+  }
+
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
@@ -57,7 +104,6 @@ export class EButton extends EpaperElement {
     const autofocus = boolAttr(this, 'autofocus');
     const content = [...this.childNodes];
     const button = document.createElement('button');
-    button.type = 'button';
     button.className = `ink-btn ink-btn--${variant}`;
     button.disabled = disabled;
     button.autofocus = autofocus;
@@ -65,6 +111,7 @@ export class EButton extends EpaperElement {
     this.replaceChildren(button);
     this._btn = button;
     this._syncGlyph(variant);
+    this._syncSubmission();
     button.addEventListener('click', (e) => {
       if (boolAttr(this, 'disabled') || this._formDisabled) {
         e.stopImmediatePropagation();
@@ -73,11 +120,6 @@ export class EButton extends EpaperElement {
       this.dispatchEvent(
         new CustomEvent('e-click', { detail: { originalEvent: e }, bubbles: true }),
       );
-      const t = this.type;
-      const form = this.internals.form;
-      if (!form) return;
-      if (t === 'submit') form.requestSubmit();
-      else if (t === 'reset') form.reset();
     });
   }
 
@@ -87,17 +129,25 @@ export class EButton extends EpaperElement {
       const variant = this._variant();
       patchClassModifier(this._btn, 'ink-btn--', variant);
       this._syncGlyph(variant);
-    }
-    if (name === 'disabled') {
-      const d = boolAttr(this, 'disabled');
-      this._btn.disabled = d || this._formDisabled;
-      patchBoolAttr(this._btn, 'disabled', d || this._formDisabled);
+    } else if (name === 'disabled') {
+      patchBoolAttr(this._btn, 'disabled', boolAttr(this, 'disabled') || this._formDisabled);
+    } else {
+      this._syncSubmission();
     }
   }
 
   formDisabledCallback(disabled: boolean): void {
     this._formDisabled = disabled;
     if (this._btn) this._btn.disabled = disabled || boolAttr(this, 'disabled');
+  }
+
+  /** Mirror everything the platform reads off a submitter onto the native button. */
+  private _syncSubmission(): void {
+    const button = this._btn!;
+    patchAttr(button, 'type', this.type);
+    for (const name of FORWARDED) patchAttr(button, name, this.getAttribute(name));
+    patchAttr(button, 'formaction', safeUrl(this.getAttribute('formaction')));
+    patchBoolAttr(button, 'formnovalidate', boolAttr(this, 'formnovalidate'));
   }
 
   private _syncGlyph(variant: string): void {

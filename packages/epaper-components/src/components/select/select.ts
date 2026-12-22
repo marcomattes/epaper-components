@@ -10,9 +10,13 @@ import {
   randId,
   runCleanups,
 } from '../../core/dom';
+import { describeRequired, requiredNote } from '../../core/required-note';
 import { ICONS, iconSvg } from '../../core/icons';
 import { t } from '../../core/i18n';
 import { BaseFormControl } from '../../core/base-form-control';
+
+/** Pause, in ms, after which the next type-ahead key starts a new search. */
+const TYPEAHEAD_RESET_MS = 500;
 
 /** Rendered `<li role="option">` plus the label span it patches. */
 interface SelectRow {
@@ -42,16 +46,18 @@ interface SelectRow {
  *
  * Form-associated: participates in `<form>` submission and FormData.
  *
- * Supports listbox type-ahead: pressing a printable character while the
- * trigger or an option is focused jumps to the next option whose label
- * starts with that letter, cycling on repeat presses — matching a plain
- * native `<select>`.
+ * Supports listbox type-ahead: characters typed in quick succession while the
+ * trigger or an option is focused are matched as one prefix, and repeating a
+ * single letter cycles through the options starting with it — matching a
+ * plain native `<select>`.
  *
  * @attr {string} [value] - Currently selected option value. While the attribute is absent the
  *   select is unset: the trigger shows the placeholder and no option is marked selected, even
  *   when an option carries `value=""`. Writing `value=""` selects that option deliberately.
+ * @attr {string} [default-value] - Option value selected initially. Applied at mount when `value` is absent
+ *   (since v2.1.0), and restored by a form reset.
  * @attr {string} [placeholder='Select…'] - Trigger label while nothing is selected. An absent
- *   *or empty* attribute falls back to `Select…`.
+ *   *or empty* attribute falls back to the localized `Select…`.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
  * @attr {boolean} [disabled] - Disables interaction: the trigger leaves the tab flow, the menu
  *   cannot open and no key or click changes the value. Presence alone disables, per the HTML spec
@@ -59,6 +65,9 @@ interface SelectRow {
  *   surrounding `<fieldset disabled>`.
  * @attr {boolean} [required] - Requires a selected option.
  * @attr {string} [required-message] - Message reported when no required option is selected.
+ * @attr {string} [aria-label] - Accessible name, forwarded to the trigger and the option list. (since v2.1.0)
+ * @attr {string} [aria-labelledby] - Ids naming the control, forwarded like `aria-label`. (since v2.1.0)
+ * @attr {string} [aria-describedby] - Ids describing the control, forwarded to the trigger. (since v2.1.0)
  *
  * @fires {CustomEvent<{value: string}>} e-change - Fired when the user picks a different option.
  *
@@ -87,14 +96,20 @@ export class ESelect extends BaseFormControl {
   private _chevPath: SVGPathElement | null = null;
   private _opts: Array<{ value: string; label: string; disabled: boolean }> = [];
   private readonly _rows: SelectRow[] = [];
-  private _placeholder = 'Select…';
+  private _note: HTMLElement | null = null;
+  private _placeholder = '';
+  /** Characters typed so far, and when the last one arrived. */
+  private _typed = '';
+  private _typedAt = 0;
   /** Whether the host carries a `value` attribute at all. */
   private _hasValue = false;
 
   connectedCallback() {
     if (!this._wired) {
+      const dflt = this.getAttribute('default-value');
+      if (dflt !== null && !this.hasAttribute('value')) this.setAttribute('value', dflt);
       this._wired = true;
-      this._placeholder = this.getAttribute('placeholder') || 'Select…';
+      this._placeholder = this.getAttribute('placeholder') || t(this, 'selectPlaceholder');
       const attr = this.getAttribute('value');
       this._hasValue = attr !== null;
       this._value = attr ?? '';
@@ -119,19 +134,25 @@ export class ESelect extends BaseFormControl {
       menu.className = 'ink-select__menu';
       menu.setAttribute('role', 'listbox');
       menu.hidden = true;
+      // Pressing the menu's own scrollbar or padding must not move focus out of
+      // the component, which would close it.
+      menu.tabIndex = -1;
 
-      wrap.append(trigger, menu);
+      const note = requiredNote(randId('ink-select-required'));
+      wrap.append(trigger, note, menu);
       this.appendChild(wrap);
 
       this._wrap = wrap;
       this._trigger = trigger;
       this._menu = menu;
+      this._note = note;
       this._triggerLabel = triggerLabel;
       this._chevPath = trigger.querySelector<SVGPathElement>('svg path');
 
       this.internals.setFormValue(this._value);
       this._sync();
       this._syncValidity();
+      this.syncHostAria();
     } else {
       this._sync();
     }
@@ -151,12 +172,18 @@ export class ESelect extends BaseFormControl {
     });
     this.addEventListener('focusout', this._onFocusOut);
     addCleanup(this, () => this.removeEventListener('focusout', this._onFocusOut));
-    onGlobal(this, document, 'keydown', (e) => {
-      if (e.key === 'Escape' && !this._menu!.hidden && this.contains(document.activeElement)) {
-        this._setOpen(false);
-        this._trigger!.focus();
-      }
-    });
+    const onEscape = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || this._menu!.hidden || !this.contains(document.activeElement))
+        return;
+      // Claim the key, in the capture phase so an overlay around this one does
+      // not see it either: one Escape used to close both the menu and the
+      // `<e-dialog>` it sits in.
+      e.preventDefault();
+      e.stopPropagation();
+      this._setOpen(false);
+      this._trigger!.focus();
+    };
+    onGlobal(this, document, 'keydown', onEscape, { capture: true });
     observeItems(this, this._sync, {
       attributeFilter: ['value', 'label', 'disabled'],
       isOutput: (n) => this._wrap?.contains(n) ?? false,
@@ -249,16 +276,22 @@ export class ESelect extends BaseFormControl {
   }
 
   /**
-   * Listbox type-ahead: returns the index of the next option (wrapping past
-   * `fromIndex`) whose label starts with `char`, or -1. Each keystroke is an
-   * independent single-character search, so repeatedly pressing the same key
-   * cycles through every option sharing that first letter.
+   * Listbox type-ahead: index of the option matching what has been typed, or
+   * -1. Keys arriving within {@link TYPEAHEAD_RESET_MS} of each other build one
+   * prefix, searched from the current option so it stays put while it still
+   * matches. A repeated single letter is a cycle instead, and starts past it.
    */
-  private _typeaheadIndex(char: string, fromIndex: number): number {
-    const query = char.toLowerCase();
+  private _typeaheadIndex(e: KeyboardEvent, fromIndex: number): number {
+    const now = performance.now();
+    this._typed = this._isTyping(now) ? this._typed + e.key.toLowerCase() : e.key.toLowerCase();
+    this._typedAt = now;
+    const [first = ''] = this._typed;
+    const cycling = this._typed === first.repeat(this._typed.length);
+    const query = cycling ? first : this._typed;
+    const start = cycling ? fromIndex + 1 : Math.max(0, fromIndex);
     const count = this._opts.length;
-    for (let step = 1; step <= count; step++) {
-      const idx = (fromIndex + step) % count;
+    for (let step = 0; step < count; step++) {
+      const idx = (start + step) % count;
       const opt = this._opts[idx];
       // A disabled option is not a type-ahead target: it cannot be selected,
       // so jumping to it would strand the search on an unusable row.
@@ -267,16 +300,33 @@ export class ESelect extends BaseFormControl {
     return -1;
   }
 
-  /** Whether `e` is a plain printable character with no modifier — the type-ahead trigger key. */
+  /** Whether a prefix is still being typed at `now`. */
+  private _isTyping(now: number): boolean {
+    return this._typed !== '' && now - this._typedAt < TYPEAHEAD_RESET_MS;
+  }
+
+  /**
+   * Whether `e` is a plain printable character with no modifier — the
+   * type-ahead trigger key. Space keeps its meaning of "open" or "commit"
+   * unless it continues a prefix some option has, as in "New York".
+   */
   private _isTypeaheadKey(e: KeyboardEvent): boolean {
-    return e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey;
+    if (e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return false;
+    if (e.key !== ' ') return true;
+    return (
+      this._isTyping(performance.now()) &&
+      this._opts.some((o) => !o.disabled && o.label.toLowerCase().startsWith(`${this._typed} `))
+    );
   }
 
   private _selectOption(value: string): void {
     if (this._disabled) return;
-    this.setAttribute('value', value);
+    const changed = !this._hasValue || value !== this._value;
     this._setOpen(false);
-    this.dispatchEvent(new CustomEvent('e-change', { detail: { value }, bubbles: true }));
+    if (changed) {
+      this.setAttribute('value', value);
+      this.dispatchEvent(new CustomEvent('e-change', { detail: { value }, bubbles: true }));
+    }
     this._trigger?.focus();
   }
 
@@ -289,6 +339,7 @@ export class ESelect extends BaseFormControl {
     if (this._disabled) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
+      this._typed = '';
       this._setOpen(true);
       let target = this._matchIndex();
       if (target < 0) target = e.key === 'ArrowDown' ? 0 : this._rows.length - 1;
@@ -296,7 +347,7 @@ export class ESelect extends BaseFormControl {
       return;
     }
     if (this._isTypeaheadKey(e)) {
-      const idx = this._typeaheadIndex(e.key, this._matchIndex());
+      const idx = this._typeaheadIndex(e, this._matchIndex());
       if (idx >= 0) {
         e.preventDefault();
         this._selectOption(this._opts[idx]!.value);
@@ -332,7 +383,17 @@ export class ESelect extends BaseFormControl {
 
     const navIndex = this._navigationIndex(e.key, current);
     if (navIndex != null) {
+      // Moving by arrow ends the prefix; the next letter starts a new search.
+      this._typed = '';
       this._focusOption(navIndex, e.key === 'ArrowUp' || e.key === 'End' ? -1 : 1);
+      e.preventDefault();
+      return;
+    }
+
+    if (this._isTypeaheadKey(e)) {
+      const idx = this._typeaheadIndex(e, current);
+      if (idx < 0) return;
+      this._focusOption(idx);
       e.preventDefault();
       return;
     }
@@ -346,14 +407,6 @@ export class ESelect extends BaseFormControl {
         this._selectOption(focused.dataset['value'] ?? '');
       }
       e.preventDefault();
-      return;
-    }
-
-    if (this._isTypeaheadKey(e)) {
-      const idx = this._typeaheadIndex(e.key, current);
-      if (idx < 0) return;
-      this._focusOption(idx);
-      e.preventDefault();
     }
   };
 
@@ -364,10 +417,11 @@ export class ESelect extends BaseFormControl {
   attributeChangedCallback(name: string, _old: string | null, v: string | null) {
     if (!this._menu || !this._trigger) return;
     if (name === 'placeholder') {
-      this._placeholder = v || 'Select…';
+      this._placeholder = v || t(this, 'selectPlaceholder');
       if (this._matchIndex() < 0 && this._triggerLabel) {
         patchText(this._triggerLabel, this._placeholder);
       }
+      this.syncHostAria();
       return;
     }
     if (name === 'disabled') {
@@ -376,6 +430,7 @@ export class ESelect extends BaseFormControl {
     }
     if (name === 'required' || name === 'required-message') {
       this._syncValidity();
+      this.syncHostAria();
       return;
     }
     if (name !== 'value') return;
@@ -437,6 +492,10 @@ export class ESelect extends BaseFormControl {
     const li = document.createElement('li');
     li.className = 'ink-select__option';
     li.setAttribute('role', 'option');
+    // Written out even though `li.tabIndex` already reads -1: without the
+    // attribute an `<li>` is not focusable at all, so pressing the mouse on a
+    // row moved focus to `<body>` and closed the menu before the click landed.
+    li.tabIndex = -1;
     const label = document.createElement('span');
     label.style.flex = '1';
     li.appendChild(label);
@@ -482,8 +541,15 @@ export class ESelect extends BaseFormControl {
     return s;
   }
 
+  /** Name the listbox like the trigger, and speak `required` on the trigger. */
+  protected override syncHostAria(): void {
+    if (!this._trigger || !this._menu || !this._note) return;
+    describeRequired(this, this._trigger, this._note, () => super.syncHostAria());
+    patchAttr(this._menu, 'aria-label', this.hostName() || this._placeholder);
+    patchAttr(this._menu, 'aria-labelledby', this.getAttribute('aria-labelledby'));
+  }
+
   private _syncValidity(): void {
-    this._trigger?.setAttribute('aria-required', String(this.hasAttribute('required')));
     this.applyRequiredValidity(
       !!this._value,
       this._trigger ?? undefined,

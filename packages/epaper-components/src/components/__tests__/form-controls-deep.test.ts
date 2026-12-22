@@ -5,12 +5,22 @@
 // documented events through real DOM interaction, and put the element in a
 // `<form>` to check FormData / reset / validity.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { userEvent } from 'vitest/browser';
+// Visibility and geometry are asserted below, so the real stylesheet is loaded.
+import '../../styles/tokens.css';
+import '../../styles/base.css';
+import '../../styles/components.css';
 import type { EInput } from '../input/input';
 import type { EToggle } from '../toggle/toggle';
 import type { ECheckbox } from '../checkbox/checkbox';
 import type { ECheckboxGroup } from '../checkbox-group/checkbox-group';
 import type { ETextarea } from '../textarea/textarea';
 import type { ERadioGroup } from '../radio-group/radio-group';
+import type { EInputNumber } from '../input-number/input-number';
+import type { ESegmented } from '../segmented/segmented';
+import type { ESignature } from '../signature/signature';
+import type { ESlider } from '../slider/slider';
+import type { EUpload } from '../upload/upload';
 
 beforeAll(async () => {
   await import('../input/input');
@@ -24,6 +34,9 @@ beforeAll(async () => {
   await import('../pin-input/pin-input');
   await import('../signature/signature');
   await import('../keypad/keypad');
+  await import('../input-number/input-number');
+  await import('../segmented/segmented');
+  await import('../upload/upload');
   await import('../input/input');
 });
 
@@ -324,10 +337,10 @@ describe('e-input · value property', () => {
     expect(el.value).toBe('');
     el.value = 'buffered';
     expect(el.value).toBe('buffered');
-    // The connect-time render reads the attributes, not the buffer.
     document.body.appendChild(el);
     roots.push(el);
-    expect(el.value).toBe('');
+    expect(el.value).toBe('buffered');
+    expect(el.querySelector('input')!.value).toBe('buffered');
   });
 
   it('serialize/parse round-trip the string value', () => {
@@ -744,9 +757,10 @@ describe('e-toggle · properties, events and form participation', () => {
     );
     const withDefault = form.querySelector<EToggle>('e-toggle[name="t"]')!;
     const withoutDefault = form.querySelector<EToggle>('e-toggle[name="u"]')!;
-    expect(withDefault.checked).toBe(false);
+    expect(withDefault.checked).toBe(true);
     expect(withoutDefault.checked).toBe(true);
 
+    withDefault.checked = false;
     form.reset();
     expect(withDefault.checked).toBe(true);
     expect(withoutDefault.checked).toBe(false);
@@ -1216,12 +1230,15 @@ describe('e-checkbox-group · form participation', () => {
     expect(inner(anonymous).parseFormData(fd)).toBe('');
   });
 
-  it('enforces required, exposes aria-required and honours required-message', () => {
+  it('enforces required without aria-required and honours required-message', () => {
     const el = mount<ECheckboxGroup>(
       `<e-checkbox-group name="g" required><e-cbox-option value="a" label="A"></e-cbox-option></e-checkbox-group>`,
     );
     const container = el.querySelector<HTMLElement>('[role="group"]')!;
-    expect(container.getAttribute('aria-required')).toBe('true');
+    // ARIA does not allow aria-required on role="group"; the description says it.
+    expect(container.hasAttribute('aria-required')).toBe(false);
+    const note = el.querySelector(`#${container.getAttribute('aria-describedby')}`)!;
+    expect(note.textContent).toBe('required');
     expect(container.hasAttribute('aria-invalid')).toBe(false);
     expect(el.validity.valueMissing).toBe(true);
     expect(el.validationMessage).toBe('Please select at least one option.');
@@ -1240,7 +1257,7 @@ describe('e-checkbox-group · form participation', () => {
     el.setAttribute('value', '');
     expect(el.checkValidity()).toBe(false);
     el.removeAttribute('required');
-    expect(container.getAttribute('aria-required')).toBe('false');
+    expect(container.hasAttribute('aria-describedby')).toBe(false);
     expect(el.checkValidity()).toBe(true);
   });
 });
@@ -2634,5 +2651,471 @@ describe('checked reflection · v2.0.0', () => {
     expect(box.checked).toBe(false);
     expect(el.hasAttribute('checked')).toBe(false);
     expect(el.checked).toBe(false);
+  });
+});
+
+/* ===================================================================== *
+ * v2.1.0 — value, default and form-entry fixes
+ * ===================================================================== */
+
+describe('e-input-number · value reporting (v2.1.0)', () => {
+  const field = (el: HTMLElement): HTMLInputElement => el.querySelector('input')!;
+  const plus = (el: HTMLElement): HTMLElement => el.querySelector('[data-step="1"]')!;
+
+  it('reports an emptied field as NaN, not as a real zero', async () => {
+    const form = mount<HTMLFormElement>(
+      '<form><e-input-number name="n" value="7"></e-input-number></form>',
+    );
+    const el = form.querySelector<EInputNumber>('e-input-number')!;
+    const changes = record(el, 'e-change');
+    await userEvent.clear(field(el));
+    await userEvent.tab();
+    expect(detailsOf(changes)).toEqual([{ value: Number.NaN }]);
+    expect(new FormData(form).get('n')).toBe('');
+  });
+
+  it('stays silent when a step button has nowhere to go', async () => {
+    const el = mount<EInputNumber>('<e-input-number value="9" max="10"></e-input-number>');
+    const changes = record(el, 'e-change');
+    await userEvent.click(plus(el));
+    await userEvent.click(plus(el));
+    expect(detailsOf(changes)).toEqual([{ value: 10 }]);
+  });
+
+  it('treats required="false" as not required, at mount and afterwards', () => {
+    const el = mount<EInputNumber>('<e-input-number required="false"></e-input-number>');
+    expect(el.checkValidity()).toBe(true);
+    el.setAttribute('required', '');
+    expect(el.checkValidity()).toBe(false);
+    el.setAttribute('required', 'false');
+    expect(el.checkValidity()).toBe(true);
+  });
+
+  it('auto-steps on a held primary button only', async () => {
+    const el = mount<EInputNumber>('<e-input-number value="0"></e-input-number>');
+    await userEvent.click(plus(el), { button: 'right', delay: 800 });
+    expect(el.value).toBe('0');
+    await userEvent.click(plus(el), { delay: 800 });
+    expect(Number(el.value)).toBeGreaterThan(1);
+  });
+});
+
+describe('e-checkbox-group · values, names and defaults (v2.1.0)', () => {
+  const options = `<e-cbox-option value="Doe, J" label="Doe"></e-cbox-option>
+      <e-cbox-option value="b" label="B"></e-cbox-option>`;
+
+  it('keeps an option selected whose value contains a comma', async () => {
+    const form = mount<HTMLFormElement>(
+      `<form><e-checkbox-group name="g">${options}</e-checkbox-group></form>`,
+    );
+    const el = form.querySelector<ECheckboxGroup>('e-checkbox-group')!;
+    const changes = record(el, 'e-change');
+    await userEvent.click(el.querySelectorAll('label.ink-checkbox')[0]!);
+    // The host's own `value` write re-runs the sync one microtask later.
+    await settle();
+    expect(groupChecked(el)).toEqual([true, false]);
+    expect(detailsOf(changes)).toEqual([{ value: ['Doe, J'] }]);
+    expect(new FormData(form).getAll('g')).toEqual(['Doe, J']);
+  });
+
+  it('round-trips such a value through the attribute and a state restore', () => {
+    const form = mount<HTMLFormElement>(
+      `<form><e-checkbox-group name="g" value="Doe, J,b">${options}</e-checkbox-group></form>`,
+    );
+    const el = form.querySelector<ECheckboxGroup>('e-checkbox-group')!;
+    expect(new FormData(form).getAll('g')).toEqual(['Doe, J', 'b']);
+
+    const state = new FormData();
+    state.append('g', 'Doe, J');
+    el.formStateRestoreCallback(state);
+    expect(groupChecked(el)).toEqual([true, false]);
+    expect(new FormData(form).getAll('g')).toEqual(['Doe, J']);
+  });
+
+  it('does not merge separately picked options into one that spells the same', async () => {
+    const el = mount<ECheckboxGroup>(
+      `<e-checkbox-group><e-cbox-option value="a"></e-cbox-option>
+        <e-cbox-option value="b"></e-cbox-option><e-cbox-option value="a,b"></e-cbox-option></e-checkbox-group>`,
+    );
+    const rows = el.querySelectorAll('label.ink-checkbox');
+    await userEvent.click(rows[0]!);
+    await userEvent.click(rows[1]!);
+    await settle();
+    expect(groupChecked(el)).toEqual([true, true, false]);
+  });
+
+  it('submits under the new name after a rename', () => {
+    const form = mount<HTMLFormElement>(
+      `<form><e-checkbox-group name="old" value="b">${options}</e-checkbox-group></form>`,
+    );
+    form.querySelector('e-checkbox-group')!.setAttribute('name', 'new');
+    expect([...new FormData(form).entries()]).toEqual([['new', 'b']]);
+  });
+
+  it('selects default-value at mount, and value wins over it', () => {
+    const form = mount<HTMLFormElement>(
+      `<form><e-checkbox-group name="d" default-value="b">${options}</e-checkbox-group>
+        <e-checkbox-group name="v" value="" default-value="b">${options}</e-checkbox-group></form>`,
+    );
+    expect([...new FormData(form).entries()]).toEqual([['d', 'b']]);
+  });
+});
+
+describe('e-radio-group · defaults and the empty group (v2.1.0)', () => {
+  const inForm = (group: string): { form: HTMLFormElement; el: ERadioGroup } => {
+    const form = mount<HTMLFormElement>(`<form>${group}</form>`);
+    return { form, el: form.querySelector<ERadioGroup>('e-radio-group')! };
+  };
+  const entries = (form: HTMLFormElement): unknown[] => [...new FormData(form).entries()];
+  const radios = `<e-radio value="a" label="A"></e-radio>
+      <e-radio value="b" label="B" default-checked></e-radio>`;
+
+  it('submits no entry while nothing is chosen', () => {
+    const { form, el } = inForm(
+      '<e-radio-group name="n"><e-radio value="a" label="A"></e-radio></e-radio-group>',
+    );
+    expect(entries(form)).toEqual([]);
+    el.value = 'a';
+    expect(entries(form)).toEqual([['n', 'a']]);
+    el.value = '';
+    expect(entries(form)).toEqual([]);
+  });
+
+  it('still submits an empty string for a chosen radio that carries one', () => {
+    const { form } = inForm(
+      '<e-radio-group name="n"><e-radio value="" label="None"></e-radio></e-radio-group>',
+    );
+    expect(entries(form)).toEqual([['n', '']]);
+  });
+
+  it('selects default-value at mount', () => {
+    const { form, el } = inForm(
+      `<e-radio-group name="n" default-value="a">${radios}</e-radio-group>`,
+    );
+    expect(radioInputs(el).map((i) => i.checked)).toEqual([true, false]);
+    expect(entries(form)).toEqual([['n', 'a']]);
+  });
+
+  it('honours default-checked at mount and again on reset', async () => {
+    const { form, el } = inForm(`<e-radio-group name="n" required>${radios}</e-radio-group>`);
+    expect(entries(form)).toEqual([['n', 'b']]);
+    expect(form.checkValidity()).toBe(true);
+
+    await userEvent.click(el.querySelector('label.ink-radio')!);
+    expect(entries(form)).toEqual([['n', 'a']]);
+
+    form.reset();
+    expect(radioInputs(el).map((i) => i.checked)).toEqual([false, true]);
+    expect(el.value).toBe('b');
+    expect(entries(form)).toEqual([['n', 'b']]);
+  });
+
+  it('applies a late default-checked radio only while nothing was set', async () => {
+    const late = (el: ERadioGroup): Promise<void> => {
+      el.insertAdjacentHTML('beforeend', '<e-radio value="z" default-checked></e-radio>');
+      return settle();
+    };
+    const untouched = inForm('<e-radio-group name="n"></e-radio-group>');
+    await late(untouched.el);
+    expect(entries(untouched.form)).toEqual([['n', 'z']]);
+
+    const cleared = inForm('<e-radio-group name="n" value=""></e-radio-group>');
+    await late(cleared.el);
+    expect(entries(cleared.form)).toEqual([]);
+  });
+});
+
+describe('e-slider · value grid, naming and tick geometry (v2.1.0)', () => {
+  const range = (el: HTMLElement): HTMLInputElement => el.querySelector('input')!;
+
+  it('snaps to the step, so value, thumb and form entry agree', () => {
+    const form = mount<HTMLFormElement>('<form><e-slider name="s" step="10"></e-slider></form>');
+    const el = form.querySelector<ESlider>('e-slider')!;
+    el.value = 33;
+    expect([el.value, range(el).value, new FormData(form).get('s')]).toEqual([30, '30', '30']);
+    el.setAttribute('value', '58');
+    expect([el.value, range(el).value, new FormData(form).get('s')]).toEqual([60, '60', '60']);
+    // An off-grid maximum is not reachable, exactly as in the native control.
+    el.setAttribute('max', '95');
+    el.value = 95;
+    expect([el.value, range(el).value]).toEqual([90, '90']);
+  });
+
+  it('keeps fractional steps free of binary residue', () => {
+    const el = mount<ESlider>('<e-slider min="0" max="0.3" step="0.1" value="0.3"></e-slider>');
+    expect([el.value, range(el).value]).toEqual([0.3, '0.3']);
+  });
+
+  it('keeps a value assigned before connect, against bounds set after it', () => {
+    const el = document.createElement('e-slider') as ESlider;
+    el.value = 250;
+    el.setAttribute('max', '300');
+    const form = mount<HTMLFormElement>('<form></form>');
+    el.setAttribute('name', 's');
+    form.append(el);
+    expect(el.value).toBe(250);
+    expect(new FormData(form).get('s')).toBe('250');
+
+    const attributeLast = document.createElement('e-slider') as ESlider;
+    attributeLast.value = 3;
+    attributeLast.setAttribute('value', '4');
+    form.append(attributeLast);
+    expect(attributeLast.value).toBe(4);
+  });
+
+  it('follows an aria-label that is set or removed later', () => {
+    const el = mount<ESlider>('<e-slider></e-slider>');
+    el.setAttribute('aria-label', 'Contrast');
+    expect(range(el).getAttribute('aria-label')).toBe('Contrast');
+    el.removeAttribute('aria-label');
+    expect(range(el).getAttribute('aria-label')).toBe('Slider');
+  });
+
+  it('draws the first and last tick under the thumb centre', () => {
+    for (const extra of ['', 'hide-value']) {
+      const el = mount<ESlider>(`<e-slider ticks="10" unit="kWh" ${extra}></e-slider>`);
+      const track = range(el).getBoundingClientRect();
+      const ticks = [...el.querySelectorAll('.ink-slider__tick')].map((tick) => {
+        const box = tick.getBoundingClientRect();
+        return box.left + box.width / 2;
+      });
+      const HALF_THUMB = 14;
+      expect(Math.abs(ticks[0]! - (track.left + HALF_THUMB))).toBeLessThan(1.5);
+      expect(Math.abs(ticks.at(-1)! - (track.right - HALF_THUMB))).toBeLessThan(1.5);
+      const scale = el.querySelector('.ink-slider__scale')!.getBoundingClientRect();
+      expect(scale.right).toBeCloseTo(track.right, 0);
+      expect(scale.top).toBeGreaterThan(track.bottom);
+    }
+  });
+});
+
+describe('e-upload · rejections, accept and focus (v2.1.0)', () => {
+  const drop = (el: EUpload): HTMLElement => el.querySelector('.ink-upload')!;
+  const error = (el: EUpload): HTMLElement => el.querySelector('.ink-error')!;
+  const names = (el: EUpload): string[] => el.value.map((f) => f.name);
+  const file = (name: string, size = 1, type = ''): File =>
+    new File(['x'.repeat(size)], name, { type });
+  const dropFiles = (el: EUpload, ...files: File[]): void => {
+    const dataTransfer = new DataTransfer();
+    for (const f of files) dataTransfer.items.add(f);
+    drop(el).dispatchEvent(
+      new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }),
+    );
+  };
+
+  it('shows a rejection without blocking the form, and clears it with the next change', () => {
+    const form = mount<HTMLFormElement>(
+      '<form><e-upload name="f" multiple max-size="10"></e-upload></form>',
+    );
+    const el = form.querySelector<EUpload>('e-upload')!;
+    expect(error(el).checkVisibility()).toBe(false);
+
+    dropFiles(el, file('big.bin', 99));
+    expect(error(el).checkVisibility()).toBe(true);
+    expect(error(el).textContent).toContain('big.bin');
+    expect(drop(el).getAttribute('aria-invalid')).toBe('true');
+    expect(form.checkValidity()).toBe(true);
+
+    dropFiles(el, file('ok.bin'));
+    expect(error(el).checkVisibility()).toBe(false);
+    expect(drop(el).hasAttribute('aria-invalid')).toBe(false);
+
+    dropFiles(el, file('big.bin', 99));
+    expect(names(el)).toEqual(['ok.bin']);
+    expect(form.checkValidity()).toBe(true);
+
+    form.reset();
+    expect(error(el).checkVisibility()).toBe(false);
+  });
+
+  it('stays invalid for a required field that holds nothing after a rejection', () => {
+    const el = mount<EUpload>('<e-upload name="f" required max-size="10"></e-upload>');
+    dropFiles(el, file('big.bin', 99));
+    expect(el.validity.valueMissing).toBe(true);
+    expect(error(el).textContent).toContain('big.bin');
+  });
+
+  it('is invalid while it holds a file that a tightened limit rules out', async () => {
+    const el = mount<EUpload>('<e-upload name="f"></e-upload>');
+    dropFiles(el, file('a.bin', 50));
+    el.setAttribute('max-size', '10');
+    expect(el.validity.customError).toBe(true);
+    expect(error(el).checkVisibility()).toBe(true);
+    await userEvent.click(el.querySelector('[data-remove]')!);
+    expect(el.checkValidity()).toBe(true);
+    expect(error(el).checkVisibility()).toBe(false);
+  });
+
+  it('applies accept to dropped files', () => {
+    const el = mount<EUpload>(
+      '<e-upload name="f" multiple accept=".PNG, image/*,application/pdf"></e-upload>',
+    );
+    dropFiles(el, file('evil.exe', 1, 'application/x-msdownload'));
+    expect(names(el)).toEqual([]);
+    expect(error(el).textContent).toContain('evil.exe');
+
+    dropFiles(el, file('a.png'), file('b', 1, 'image/jpeg'), file('c', 1, 'application/pdf'));
+    expect(names(el)).toEqual(['a.png', 'b', 'c']);
+  });
+
+  it('keeps the held file when a drop carries no files', () => {
+    const el = mount<EUpload>('<e-upload name="f"></e-upload>');
+    dropFiles(el, file('a.txt'));
+    dropFiles(el);
+    expect(names(el)).toEqual(['a.txt']);
+  });
+
+  it('hands focus on when the focused remove button goes away', async () => {
+    const el = mount<EUpload>('<e-upload name="f" multiple></e-upload>');
+    dropFiles(el, file('a'), file('b'), file('c'));
+    const button = (i: number): HTMLElement => el.querySelector(`[data-remove="${i}"]`)!;
+
+    button(1).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(names(el)).toEqual(['a', 'c']);
+    expect(document.activeElement).toBe(button(1));
+    await userEvent.keyboard('{Enter}');
+    expect(document.activeElement).toBe(button(0));
+    await userEvent.keyboard('{Enter}');
+    expect(names(el)).toEqual([]);
+    expect(document.activeElement).toBe(drop(el));
+  });
+
+  it('takes its name from an associated <label>', () => {
+    const wrap = mount(
+      '<div><label for="up-doc">Invoice</label><e-upload id="up-doc"></e-upload></div>',
+    );
+    expect(drop(wrap.querySelector<EUpload>('e-upload')!).getAttribute('aria-label')).toBe(
+      'Invoice',
+    );
+  });
+
+  it('localizes the remove button', () => {
+    const el = mount<EUpload>('<e-upload locale="de"></e-upload>');
+    dropFiles(el, file('a'));
+    expect(el.querySelector('[data-remove]')!.getAttribute('aria-label')).toBe('Entfernen');
+  });
+
+  it('follows capture and aria-label after mount', () => {
+    const el = mount<EUpload>('<e-upload aria-label="Invoice"></e-upload>');
+    const input = el.querySelector('input')!;
+    expect(drop(el).getAttribute('aria-label')).toBe('Invoice');
+    el.setAttribute('aria-label', 'Receipt');
+    expect(drop(el).getAttribute('aria-label')).toBe('Receipt');
+    el.removeAttribute('aria-label');
+    expect(drop(el).getAttribute('aria-label')).toBe('Choose files');
+
+    el.setAttribute('capture', 'environment');
+    expect(input.getAttribute('capture')).toBe('environment');
+    el.removeAttribute('capture');
+    expect(input.hasAttribute('capture')).toBe(false);
+  });
+});
+
+describe('e-signature · value and ink stay in step (v2.1.0)', () => {
+  const canvasOf = (el: HTMLElement): HTMLCanvasElement => el.querySelector('canvas')!;
+  const inked = (el: HTMLElement): boolean =>
+    canvasOf(el).getContext('2d')!.getImageData(5, 5, 1, 1).data[3]! > 0;
+  const black = (): string => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    canvas.getContext('2d')!.fillRect(0, 0, 8, 8);
+    return canvas.toDataURL('image/png');
+  };
+  const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+  it('does not repaint an image that finishes loading after clear()', async () => {
+    const el = mount<ESignature>('<e-signature></e-signature>');
+    el.value = black();
+    el.clear();
+    await wait(100);
+    expect(inked(el)).toBe(false);
+    expect([el.value, el.empty]).toEqual(['', true]);
+  });
+
+  it('keeps a stroke that starts while an image is still loading', async () => {
+    const el = mount<ESignature>('<e-signature></e-signature>');
+    el.value = black();
+    // Dispatched in the same task, so the pen is down before the image lands.
+    canvasOf(el).dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1 }));
+    await wait(100);
+    expect(inked(el)).toBe(false);
+    canvasOf(el).dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+    expect(el.value).toMatch(/^data:image/);
+    expect(el.empty).toBe(false);
+  });
+
+  it('does not let a string that is no image satisfy required', async () => {
+    const el = mount<ESignature>('<e-signature name="s" required></e-signature>');
+    for (const bad of ['garbage', 'data:text/plain;base64,aGk=']) {
+      el.value = bad;
+      expect(el.checkValidity()).toBe(false);
+    }
+    // Well-formed base64 only turns out to be no image once decoding fails.
+    el.value = 'data:image/png;base64,AAAA';
+    await expect.poll(() => el.value).toBe('');
+    expect(el.empty).toBe(true);
+    expect(el.checkValidity()).toBe(false);
+  });
+
+  it('ignores the failure of an image that was already replaced', async () => {
+    const el = mount<ESignature>('<e-signature></e-signature>');
+    const good = black();
+    el.value = 'data:image/png;base64,AAAA';
+    el.value = good;
+    await expect.poll(() => inked(el)).toBe(true);
+    await wait(50);
+    expect(el.value).toBe(good);
+  });
+
+  it('paints a value that was assigned before the first connect', async () => {
+    const el = document.createElement('e-signature') as ESignature;
+    el.value = black();
+    mount('<div></div>').append(el);
+    await expect.poll(() => inked(el)).toBe(true);
+  });
+
+  it('keeps a restored file usable when the element is moved', async () => {
+    const form = mount<HTMLFormElement>('<form><e-signature name="s"></e-signature></form>');
+    const el = form.querySelector<ESignature>('e-signature')!;
+    const png = await (await fetch(black())).blob();
+    const restored = new File([png], 'restored.png', { type: 'image/png' });
+    el.formStateRestoreCallback(restored);
+    // No pause: the move interrupts the first load as well.
+    el.remove();
+    form.append(el);
+
+    expect((await fetch(el.value)).ok).toBe(true);
+    await expect.poll(() => inked(el)).toBe(true);
+    expect((new FormData(form).get('s') as File).name).toBe('restored.png');
+
+    // Once drawn over, the restored file must not come back on the next move.
+    await userEvent.click(canvasOf(el));
+    const drawn = el.value;
+    el.remove();
+    form.append(el);
+    expect(el.value).toBe(drawn);
+  });
+
+  it('follows an aria-label that is set later', () => {
+    const el = mount<ESignature>('<e-signature></e-signature>');
+    el.setAttribute('aria-label', 'Customer');
+    expect(canvasOf(el).getAttribute('aria-label')).toBe('Customer');
+  });
+});
+
+describe('e-segmented · value property (v2.1.0)', () => {
+  it('mirrors the value attribute', () => {
+    const el = mount<ESegmented>(
+      '<e-segmented><e-segment value="a" label="A"></e-segment><e-segment value="b" label="B"></e-segment></e-segmented>',
+    );
+    expect(el.value).toBe('');
+    el.value = 'b';
+    expect(el.getAttribute('value')).toBe('b');
+    expect(
+      [...el.querySelectorAll('[role="radio"]')].map((b) => b.getAttribute('aria-checked')),
+    ).toEqual(['false', 'true']);
+    el.value = null as unknown as string;
+    expect(el.value).toBe('');
   });
 });

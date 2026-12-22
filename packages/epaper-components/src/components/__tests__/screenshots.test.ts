@@ -9,11 +9,13 @@
 //     project, since stories ship Lit templates that we render directly).
 //
 // How:
-//   • Discover all `*.stories.ts` files via Vite's `import.meta.glob`.
-//   • Combine `meta.args` + first story's `args` and call `meta.render`
-//     to obtain a Lit TemplateResult.
+//   • Discover the `stories/<group>/*.stories.ts` files via Vite's `import.meta.glob`.
+//   • Combine `meta.args` + first story's `args` and call the story's own
+//     `render`, or `meta.render` where it has none — the order Storybook
+//     uses — to obtain a Lit TemplateResult.
 //   • Mount it into a fresh container, await two frames so custom-element
-//     upgrades can run, then call `page.screenshot({ element, path })`.
+//     upgrades can run, then compare it with the committed baseline through
+//     `toMatchScreenshot`.
 /// <reference types="vite/client" />
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
@@ -26,12 +28,14 @@ import '../../styles/tokens.css';
 import '../../styles/base.css';
 import '../../styles/components.css';
 
+type StoryRender = (args: Record<string, unknown>) => TemplateResult;
+
 interface StoryModule {
   default?: {
     title?: string;
     args?: Record<string, unknown>;
     argTypes?: Record<string, { defaultValue?: unknown }>;
-    render?: (args: Record<string, unknown>) => TemplateResult;
+    render?: StoryRender;
   };
   [key: string]: unknown;
 }
@@ -71,22 +75,24 @@ function firstStory(
   const defaults = argTypeDefaults(meta);
   for (const [exportName, value] of Object.entries(mod as Record<string, unknown>)) {
     if (exportName === 'default') continue;
-    const story = value as { args?: Record<string, unknown> } | undefined;
+    const story = value as { args?: Record<string, unknown>; render?: StoryRender } | undefined;
     if (!story || typeof story !== 'object') continue;
+    const renderStory = story.render ?? meta.render;
+    if (!renderStory) continue;
     const args = { ...defaults, ...meta.args, ...(story.args ?? {}) };
-    return { title, storyName: exportName, template: meta.render!(args) };
+    return { title, storyName: exportName, template: renderStory(args) };
   }
   return null;
 }
 
 function collectStories(): StoryEntry[] {
-  const modules = import.meta.glob<StoryModule>('../../stories/**/*.stories.ts', {
+  const modules = import.meta.glob<StoryModule>('../../stories/*/*.stories.ts', {
     eager: true,
   });
   const out: StoryEntry[] = [];
   for (const [path, mod] of Object.entries(modules)) {
     const meta = mod.default;
-    if (!meta || typeof meta.render !== 'function') continue;
+    if (!meta) continue;
     const entry = firstStory(mod, meta, meta.title ?? path);
     if (entry) out.push(entry);
   }

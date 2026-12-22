@@ -7,6 +7,7 @@ import {
   patchBoolAttr,
   runCleanups,
 } from '../../core/dom';
+import { t } from '../../core/i18n';
 
 /**
  * @summary Small inline label, optionally removable.
@@ -57,7 +58,7 @@ export class ETag extends EpaperElement {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'ink-tag__close';
-      btn.setAttribute('aria-label', 'Remove');
+      btn.setAttribute('aria-label', t(this, 'remove'));
       btn.innerHTML =
         '<svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="square"/></svg>';
       wrap.appendChild(btn);

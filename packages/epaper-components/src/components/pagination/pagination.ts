@@ -1,5 +1,6 @@
 import {
   addCleanup,
+  boolAttr,
   define,
   EpaperElement,
   intAttr,
@@ -14,6 +15,8 @@ import { label, t } from '../../core/i18n';
 interface PageCell {
   el: HTMLElement;
   type: 'page' | 'gap';
+  /** Identity across a sync: the page number, or which side the gap is on. */
+  id: number | 'start' | 'end';
 }
 
 /**
@@ -150,9 +153,6 @@ export class EPagination extends EpaperElement {
     this._prevBtn = prev;
     nav.appendChild(prev);
 
-    // Page cells container (fragment-like: cells are direct children of nav)
-    this._buildCells(nav, current);
-
     // Next button
     const next = document.createElement('button');
     next.type = 'button';
@@ -164,6 +164,9 @@ export class EPagination extends EpaperElement {
     if (nextIcon) next.appendChild(nextIcon);
     this._nextBtn = next;
     nav.appendChild(next);
+
+    // Page cells sit between the two buttons, as direct children of the nav.
+    this._syncCells(current);
 
     // Deliberately not a `__cell`: the summary is prose, not a control, and
     // must stay out of the cell border rhythm and the arrow-key ring.
@@ -178,37 +181,51 @@ export class EPagination extends EpaperElement {
 
   private _syncSummary(current: number, total: number): void {
     if (!this._summary) return;
-    const show = this.hasAttribute('show-summary');
+    const show = boolAttr(this, 'show-summary');
     patchText(this._summary, show ? t(this, 'pageOf', { page: current, total }) : '');
     patchAttr(this._summary, 'hidden', show ? null : '');
   }
 
-  private _buildCells(parent: HTMLElement, current: number): void {
-    this._cells = [];
+  /**
+   * Bring the page cells in line with the page list. Cells are matched by page
+   * number, so a page still on screen after a step keeps its button — and the
+   * focus on it — and only the ones entering or leaving the window repaint.
+   */
+  private _syncCells(current: number): void {
     const pages = this._pageList();
-    for (const p of pages) {
-      if (p === '…') {
-        const span = document.createElement('span');
-        span.className = 'ink-pagination__cell ink-pagination__gap';
-        span.textContent = '…';
-        parent.insertBefore(span, this._nextBtn);
-        this._cells.push({ el: span, type: 'gap' });
-      } else {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ink-pagination__cell';
-        btn.dataset['page'] = String(p);
-        btn.textContent = String(p);
-        if (p === current) btn.setAttribute('aria-current', 'page');
-        parent.insertBefore(btn, this._nextBtn);
-        this._cells.push({ el: btn, type: 'page' });
-      }
+    const ids = pages.map((p, i) => {
+      if (p !== '…') return p;
+      return i === 1 ? 'start' : 'end';
+    });
+    const kept = new Map<PageCell['id'], PageCell>();
+    for (const cell of this._cells) {
+      if (ids.includes(cell.id)) kept.set(cell.id, cell);
+      else cell.el.remove();
     }
+
+    let cursor = this._prevBtn!.nextSibling;
+    this._cells = ids.map((id) => {
+      const cell = kept.get(id) ?? EPagination._makeCell(id);
+      if (cell.el === cursor) cursor = cursor.nextSibling;
+      else this._nav!.insertBefore(cell.el, cursor);
+      if (cell.type === 'page') patchAttr(cell.el, 'aria-current', id === current ? 'page' : null);
+      return cell;
+    });
   }
 
-  private _removeCells(): void {
-    for (const c of this._cells) c.el.remove();
-    this._cells = [];
+  private static _makeCell(id: PageCell['id']): PageCell {
+    if (typeof id !== 'number') {
+      const span = document.createElement('span');
+      span.className = 'ink-pagination__cell ink-pagination__gap';
+      span.textContent = '…';
+      return { el: span, type: 'gap', id };
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ink-pagination__cell';
+    btn.dataset['page'] = String(id);
+    btn.textContent = String(id);
+    return { el: btn, type: 'page', id };
   }
 
   private _sync(): void {
@@ -224,27 +241,7 @@ export class EPagination extends EpaperElement {
     patchBoolAttr(this._nextBtn, 'disabled', current >= total);
     this._syncSummary(current, total);
 
-    // Check if the page structure changed (total or sibling-count changed)
-    const newPages = this._pageList();
-    const oldPages = this._cells.map((c) =>
-      c.type === 'gap' ? '…' : Number(c.el.dataset['page']),
-    );
-    const structureMatch =
-      newPages.length === oldPages.length && newPages.every((p, i) => p === oldPages[i]);
-
-    if (!structureMatch) {
-      // Rebuild page cells
-      this._removeCells();
-      this._buildCells(this._nav, current);
-    } else {
-      // Patch aria-current only
-      for (const c of this._cells) {
-        if (c.type !== 'page') continue;
-        const btn = c.el as HTMLButtonElement;
-        const p = Number(btn.dataset['page']);
-        patchAttr(btn, 'aria-current', p === current ? 'page' : null);
-      }
-    }
+    this._syncCells(current);
   }
 
   private _state(): { current: number; total: number; sibling: number } {

@@ -10,22 +10,42 @@
 import { parseYMD } from './date';
 
 /**
+ * Normalize an authored language tag, or return `undefined` when it is blank
+ * or not a well-formed BCP-47 tag. `de_DE`, the POSIX spelling many CMSs write
+ * into `lang`, is read as `de-DE`: `Intl` throws on the underscore, but the
+ * author's intent is unambiguous.
+ */
+function validTag(raw: string | null | undefined): string | undefined {
+  const tag = raw?.trim().replaceAll('_', '-');
+  if (!tag) return undefined;
+  try {
+    Intl.getCanonicalLocales(tag);
+    return tag;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Resolve the locale for an element: its own `locale` attribute wins, then
  * the nearest `lang` in its ancestry, then the document language. Returning
  * `undefined` lets `Intl` fall back to the browser default, which is the
  * right answer when the page says nothing.
+ *
+ * Only well-formed tags are returned; a malformed one is skipped in favour of
+ * the next source. Callers can therefore pass the result straight to any
+ * locale-taking API (`toLocaleLowerCase` included) without a guard.
  */
 export function resolveLocale(el: Element): string | undefined {
-  const own = el.getAttribute('locale');
-  if (own && own.trim() !== '') return own.trim();
-  const tagged = el.closest('[lang]')?.getAttribute('lang');
-  if (tagged && tagged.trim() !== '') return tagged.trim();
-  const docLang = el.ownerDocument?.documentElement?.lang;
-  return docLang && docLang.trim() !== '' ? docLang.trim() : undefined;
+  return (
+    validTag(el.getAttribute('locale')) ??
+    validTag(el.closest('[lang]')?.getAttribute('lang')) ??
+    validTag(el.ownerDocument?.documentElement?.lang)
+  );
 }
 
 /**
- * `Intl` throws on a malformed locale or an unsupported option combination.
+ * `Intl` throws on an unknown currency or an unsupported option combination.
  * A display component must never take the page down over a typo in an
  * attribute, so every formatter routes through here and falls back to a
  * plain, un-localized rendering.
@@ -86,11 +106,9 @@ export function formatNumber(
       }
       return new Intl.NumberFormat(resolveLocale(el), opts).format(value);
     },
-    // The fallback runs for a malformed locale as well as an unknown currency,
-    // so it has to reproduce the *shape* the caller asked for. Dropping the
-    // currency symbol or the percent sign here turned a price into a bare
-    // number and "30 %" into "0.3" — silently, page-wide, from one typo in a
-    // `lang` attribute.
+    // The fallback has to reproduce the *shape* the caller asked for. Dropping
+    // the currency symbol or the percent sign here turned a price into a bare
+    // number and "30 %" into "0.3", silently.
     () => {
       const scaled = percent && !currency ? value * 100 : value;
       const base = precision != null ? scaled.toFixed(precision) : String(scaled);

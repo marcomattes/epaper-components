@@ -28,7 +28,7 @@ export class ECard extends EpaperElement {
 
   connectedCallback() {
     if (!this._section) {
-      const action = this.querySelector<HTMLElement>('[slot="action"]');
+      const action = this.querySelector<HTMLElement>(':scope > [slot="action"]');
       if (action) action.remove();
       const body = document.createElement('div');
       body.className = 'ink-card__body';

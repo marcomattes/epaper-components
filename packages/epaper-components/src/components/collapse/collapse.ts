@@ -69,6 +69,9 @@ export class ECollapse extends EpaperElement {
     if (!this._wired) {
       this._wired = true;
       this._build();
+    } else {
+      // Nothing observed the carriers while the host was detached.
+      this._sync();
     }
     this._bind();
     observeItems(this, this._sync, {
@@ -127,10 +130,13 @@ export class ECollapse extends EpaperElement {
     }
   }
 
-  /** Authored panels, excluding anything inside the rendered output. */
+  /**
+   * Authored panels, excluding anything inside the rendered output and any panel
+   * that belongs to an `<e-collapse>` nested in one of ours.
+   */
   private _items(): HTMLElement[] {
     return [...this.querySelectorAll<HTMLElement>('e-collapse-panel')].filter(
-      (item) => !this._root?.contains(item),
+      (item) => item.closest('e-collapse') === this && !this._root?.contains(item),
     );
   }
 
@@ -164,11 +170,11 @@ export class ECollapse extends EpaperElement {
 
     items.forEach((item, index) => {
       if (item.style.display !== 'none') item.style.display = 'none';
-      const key = item.getAttribute('key') || `panel-${index + 1}`;
+      const key = item.getAttribute('key') || item.getAttribute('value') || `panel-${index + 1}`;
       if (seen.has(key)) return;
       seen.add(key);
       const heading = item.getAttribute('heading') || '';
-      const disabled = item.hasAttribute('disabled');
+      const disabled = boolAttr(item, 'disabled');
 
       let parts = this._parts.get(key);
       const created = !parts;
@@ -195,7 +201,7 @@ export class ECollapse extends EpaperElement {
       // contradiction; the first one wins rather than rendering a state the
       // mode forbids.
       if (created) {
-        const open = (defaultOpen.has(key) || item.hasAttribute('open')) && !disabled;
+        const open = (defaultOpen.has(key) || boolAttr(item, 'open')) && !disabled;
         if (open && !(accordion && openTaken)) {
           this._setOpen(parts.details, true);
           openTaken = true;
@@ -287,6 +293,7 @@ define('e-collapse', ECollapse);
  * light DOM, hidden, so later edits to it re-render the panel.
  *
  * @attr {string} [key] - Identifier reported in `e-change` and matched by the parent's `default-open`. Defaults to the 1-based panel position.
+ * @attr {string} [value] - Alias for `key`, for frameworks that reserve that name: React never forwards `key` to the DOM. `key` wins when both are set. (since v2.1.0)
  * @attr {string} [heading] - Summary line, always visible.
  * @attr {boolean} [open] - Renders the panel expanded on first render.
  * @attr {boolean} [disabled] - Prevents the panel from being toggled.

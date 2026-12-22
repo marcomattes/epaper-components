@@ -1,7 +1,32 @@
-import { addCleanup, boolAttr, define, esc, patchAttr, runCleanups } from '../../core/dom';
+import {
+  addCleanup,
+  boolAttr,
+  define,
+  esc,
+  patchAttr,
+  patchText,
+  runCleanups,
+} from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import { BaseFormControl } from '../../core/base-form-control';
 import { t } from '../../core/i18n';
+
+/** The native `accept` match: `.ext`, `type/*` or a full MIME type, case-insensitive. */
+function matchesAccept(file: File, accept: string): boolean {
+  const tokens = accept
+    .toLowerCase()
+    .split(',')
+    .map((token) => token.trim())
+    .filter(Boolean);
+  if (tokens.length === 0) return true;
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  return tokens.some((token) => {
+    if (token.startsWith('.')) return name.endsWith(token);
+    if (token.endsWith('/*')) return type.startsWith(token.slice(0, -1));
+    return type === token;
+  });
+}
 
 /**
  * @summary Drop-zone file picker with live file list and per-file removal.
@@ -12,18 +37,17 @@ import { t } from '../../core/i18n';
  * to a `FormData` under `name`; in single-file mode the lone `File` is
  * submitted directly.
  *
- * @attr {string} [accept] - Comma-separated MIME types or extensions forwarded to the underlying file input.
+ * @attr {string} [accept] - Comma-separated MIME types or extensions forwarded to the underlying file input. A dropped file that does not match is rejected.
  * @attr {boolean} [multiple] - Accept more than one file. When absent, picking a new file replaces the prior one; removing the attribute while several files are held keeps the first and fires `e-change`.
  * @attr {string} [capture] - Forwarded verbatim to the native `capture` attribute, so a kiosk
  *   terminal opens the camera instead of the file browser. Present with no value picks the
- *   implementation-defined facing mode; `user` and `environment` name one explicitly. Read once,
- *   when the file input is built.
+ *   implementation-defined facing mode; `user` and `environment` name one explicitly.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
  * @attr {boolean} [disabled] - Disables interaction: the drop zone leaves the tab flow and no
  *   click, key or drop adds or removes a file. Presence alone disables, per the HTML spec for
  *   form-associated elements — `disabled="false"` still disables. Also applied by a surrounding
  *   `<fieldset disabled>`.
- * @attr {string} [max-size] - Maximum size per file in bytes. Files exceeding the limit are rejected and the control is marked invalid.
+ * @attr {string} [max-size] - Maximum size per file in bytes. Files exceeding the limit are rejected with a visible message; files already held are kept.
  * @attr {string} [max-files] - Maximum number of files allowed in multi-file mode.
  * @attr {boolean} [required] - Requires at least one selected file.
  * @attr {string} [required-message] - Message reported when no required file is selected.
@@ -36,6 +60,8 @@ import { t } from '../../core/i18n';
 export class EUpload extends BaseFormControl<File[]> {
   static readonly observedAttributes = [
     'accept',
+    'capture',
+    'aria-label',
     'multiple',
     'max-size',
     'max-files',
@@ -49,6 +75,7 @@ export class EUpload extends BaseFormControl<File[]> {
   private _input: HTMLInputElement | null = null;
   private _list: HTMLElement | null = null;
   private _drop: HTMLElement | null = null;
+  private _error: HTMLElement | null = null;
   protected override _value: File[] = [];
 
   /** "ACCEPTS · PNG, JPG" or the any-type fallback, in the element's locale. */
@@ -56,6 +83,11 @@ export class EUpload extends BaseFormControl<File[]> {
     return accept
       ? t(this, 'uploadAccepts', { types: accept.toUpperCase() })
       : t(this, 'anyFileType');
+  }
+
+  /** Accessible name of the drop zone: the host's `aria-label` or `<label>`, or the default prompt. */
+  private _dropLabel(): string {
+    return this.hostName() || t(this, 'chooseFiles');
   }
 
   connectedCallback() {
@@ -68,22 +100,24 @@ export class EUpload extends BaseFormControl<File[]> {
       const capture = this.getAttribute('capture');
       this.innerHTML = `
       <div>
-        <div class="ink-upload" role="button" tabindex="0" aria-label="${esc(t(this, 'chooseFiles'))}">
+        <div class="ink-upload" role="button" tabindex="0" aria-label="${esc(this._dropLabel())}">
           ${iconSvg('upload', 28)}
           <div class="ink-upload__title">${esc(t(this, 'uploadPrompt'))}</div>
           <div class="ink-upload__hint">${esc(this._hintText(accept))}</div>
           <input type="file" ${accept ? `accept="${esc(accept)}"` : ''} ${multiple ? 'multiple' : ''} ${capture == null ? '' : `capture="${esc(capture)}"`} style="display:none"/>
         </div>
+        <div class="ink-error" role="alert" hidden></div>
         <ul class="ink-upload__list" hidden></ul>
       </div>`;
       this._drop = this.querySelector<HTMLElement>('.ink-upload');
       this._input = this.querySelector<HTMLInputElement>('input[type="file"]');
       this._list = this.querySelector<HTMLElement>('.ink-upload__list');
       this._hint = this.querySelector<HTMLElement>('.ink-upload__hint');
+      this._error = this.querySelector<HTMLElement>('.ink-error');
       this._rebuildList();
     }
     this._syncFormValue();
-    this._validate(this._value);
+    this._syncValidity();
     this._applyDisabled();
     this._drop?.addEventListener('click', this._onDropClick);
     this._drop?.addEventListener('keydown', this._onDropKeydown);
@@ -141,9 +175,11 @@ export class EUpload extends BaseFormControl<File[]> {
   attributeChangedCallback(name: string, _old: string | null, v: string | null) {
     if (!this._input || !this._hint) return;
     if (name === 'accept') this._applyAccept(v || '');
+    else if (name === 'capture') patchAttr(this._input, 'capture', v);
+    else if (name === 'aria-label') patchAttr(this._drop!, 'aria-label', this._dropLabel());
     else if (name === 'multiple') this._applyMultiple();
     else if (name === 'disabled') this._applyDisabled();
-    else this._validate(this._value);
+    else this._syncValidity();
   }
 
   private _applyAccept(accept: string): void {
@@ -164,6 +200,7 @@ export class EUpload extends BaseFormControl<File[]> {
     this._value = this._value.slice(0, 1);
     this._rebuildList();
     this._syncFormValue();
+    this._syncValidity();
     this._emitChange();
   }
 
@@ -172,7 +209,7 @@ export class EUpload extends BaseFormControl<File[]> {
     if (this._input) this._input.value = '';
     this._rebuildList();
     this._syncFormValue();
-    this._validate(this._value);
+    this._syncValidity();
   }
 
   /** A copy of the held files: mutating it never reaches the rendered list. */
@@ -183,10 +220,15 @@ export class EUpload extends BaseFormControl<File[]> {
     const incoming = Array.isArray(v) ? [...v] : [];
     // Single-file mode keeps at most one file, so only that one is validated.
     const next = boolAttr(this, 'multiple') ? incoming : incoming.slice(0, 1);
-    if (!this._validate(next)) return;
+    const problem = this._violation(next);
+    if (problem) {
+      this._syncValidity(problem);
+      return;
+    }
     this._value = next;
     this._rebuildList();
     this._syncFormValue();
+    this._syncValidity();
   }
 
   protected serialize(v: File[]): FormData | File | null {
@@ -220,11 +262,14 @@ export class EUpload extends BaseFormControl<File[]> {
     return [file];
   }
 
-  private _handleFiles(fl: FileList): void {
-    const incoming = [...fl];
+  private _handleFiles(incoming: File[]): void {
     const multiple = boolAttr(this, 'multiple');
     const next = multiple ? this._value.concat(incoming) : incoming.slice(0, 1);
-    if (!this._validate(next)) return;
+    const problem = this._violation(next);
+    if (problem) {
+      this._syncValidity(problem);
+      return;
+    }
 
     if (!multiple) {
       // Single-file mode: replace entire list.
@@ -241,39 +286,48 @@ export class EUpload extends BaseFormControl<File[]> {
     }
 
     this._syncFormValue();
+    this._syncValidity();
     this._emitChange();
   }
 
-  private _validate(files: File[]): boolean {
+  /** Message for the first size or count limit `files` breaks, or `''`. */
+  private _violation(files: File[]): string {
     const maxSize = Number(this.getAttribute('max-size'));
     const maxFiles = Number(this.getAttribute('max-files'));
-    const anchor = this._drop ?? this._input ?? undefined;
     if (Number.isFinite(maxSize) && maxSize > 0) {
       const tooBig = files.find((f) => f.size > maxSize);
-      if (tooBig) {
-        this._reject(t(this, 'uploadTooLarge', { name: tooBig.name, max: maxSize }), anchor);
-        return false;
-      }
+      if (tooBig) return t(this, 'uploadTooLarge', { name: tooBig.name, max: maxSize });
     }
     if (Number.isFinite(maxFiles) && maxFiles > 0 && files.length > maxFiles) {
-      this._reject(t(this, 'uploadTooMany', { max: maxFiles }), anchor);
-      return false;
+      return t(this, 'uploadTooMany', { max: maxFiles });
     }
-    this.applyRequiredValidity(files.length > 0, anchor, t(this, 'requiredFile'));
-    return true;
+    return '';
   }
 
   /**
-   * Report a constraint violation *and* record it for painting.
+   * Derive validity from the files actually held, and print what went wrong.
    *
-   * `setValidity` alone blocks the form without showing anything: the drop zone
-   * is what `components.css` styles for `aria-invalid`, and nothing was setting
-   * it. A rejected file left the user with an unchanged list, no message and a
-   * submit button that quietly did nothing.
+   * `rejection` describes files that were refused just now. They never became
+   * part of the value, so they must not block the form: there is nothing in the
+   * list the user could remove to unblock it. The message below the drop zone
+   * and its `aria-invalid` cue last until the next accepted change.
    */
-  private _reject(message: string, anchor: HTMLElement | undefined): void {
-    this.internals.setValidity({ customError: true }, message, anchor);
-    this._markInvalid(anchor);
+  private _syncValidity(rejection = ''): void {
+    const anchor = this._drop ?? undefined;
+    const held = this._violation(this._value);
+    if (held) {
+      // Reached when a limit is tightened below what is already in the list.
+      this.internals.setValidity({ customError: true }, held, anchor);
+      this._markInvalid(anchor);
+    } else {
+      this.applyRequiredValidity(this._value.length > 0, anchor, t(this, 'requiredFile'));
+    }
+    const message = rejection || held;
+    if (this._error) {
+      patchText(this._error, message);
+      this._error.hidden = !message;
+    }
+    if (rejection && anchor) patchAttr(anchor, 'aria-invalid', 'true');
   }
 
   /** Full list rebuild — only called on reset or programmatic value assignment. */
@@ -306,7 +360,7 @@ export class EUpload extends BaseFormControl<File[]> {
     removeBtn.dataset['remove'] = String(idx);
     removeBtn.style.width = '24px';
     removeBtn.style.height = '24px';
-    removeBtn.setAttribute('aria-label', 'Remove');
+    removeBtn.setAttribute('aria-label', t(this, 'remove'));
     removeBtn.disabled = this._disabled;
     removeBtn.innerHTML = iconSvg('close', 12);
 
@@ -363,12 +417,22 @@ export class EUpload extends BaseFormControl<File[]> {
     if (this._disabled) return;
     e.preventDefault();
     if (this._drop) this._drop.dataset['drag'] = 'false';
-    if (e.dataTransfer?.files) this._handleFiles(e.dataTransfer.files);
+    // A drag that carries no files (selected text, a link) is not a selection.
+    const files = [...(e.dataTransfer?.files ?? [])];
+    if (files.length === 0) return;
+    // The file picker applies `accept` itself; a drop goes around it.
+    const accept = this.getAttribute('accept') ?? '';
+    const wrongType = files.find((f) => !matchesAccept(f, accept));
+    if (wrongType) {
+      this._syncValidity(t(this, 'uploadWrongType', { name: wrongType.name, types: accept }));
+      return;
+    }
+    this._handleFiles(files);
   };
 
   private readonly _onInputChange = (): void => {
     if (this._disabled) return;
-    if (this._input?.files) this._handleFiles(this._input.files);
+    if (this._input?.files) this._handleFiles([...this._input.files]);
   };
 
   private readonly _onListClick = (e: Event): void => {
@@ -377,11 +441,18 @@ export class EUpload extends BaseFormControl<File[]> {
     if (!remove || !this._list?.contains(remove)) return;
     const index = Number(remove.dataset['remove']);
     this._value.splice(index, 1);
+    const hadFocus = remove === document.activeElement;
     remove.closest('li')?.remove();
     this._rebuildIndices();
     if (this._value.length === 0) this._list.hidden = true;
+    // Deleting the focused button would drop focus to <body>: hand it to the
+    // row that moved up, else the new last row, else the drop zone.
+    if (hadFocus) {
+      const buttons = this._list.querySelectorAll<HTMLElement>('[data-remove]');
+      (buttons[Math.min(index, buttons.length - 1)] ?? this._drop)?.focus();
+    }
     this._syncFormValue();
-    this._validate(this._value);
+    this._syncValidity();
     this._emitChange();
   };
 }

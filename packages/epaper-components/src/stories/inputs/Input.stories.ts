@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/web-components';
 import { expect, within, userEvent } from 'storybook/test';
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 import { checkA11y } from '../a11y';
 
 const meta: Meta = {
@@ -24,7 +24,8 @@ const meta: Meta = {
       control: 'select',
       options: ['text', 'email', 'password', 'number', 'tel', 'url'],
     },
-    error: { control: 'text', description: 'Error message (activates error state)' },
+    error: { control: 'boolean', description: 'Error treatment and `aria-invalid`' },
+    errorMessage: { control: 'text', description: 'Text of the error, set as `error-message`' },
     disabled: { control: 'boolean' },
   },
   render: (args) => html`
@@ -34,7 +35,8 @@ const meta: Meta = {
       hint=${args.hint || ''}
       value=${args.value || ''}
       type=${args.type || 'text'}
-      error=${args.error || ''}
+      ?error=${args.error}
+      error-message=${args.errorMessage || nothing}
       ?disabled=${args.disabled}
     ></e-input>
   `,
@@ -48,7 +50,7 @@ export const Default: Story = {
     label: 'Full name',
     placeholder: 'John Doe',
     hint: '',
-    error: '',
+    error: false,
     disabled: false,
   },
   play: async ({ canvasElement }) => {
@@ -57,6 +59,7 @@ export const Default: Story = {
     const input = canvas.getByLabelText('Full name') as HTMLInputElement;
     expect(input).toBeInTheDocument();
     expect(input).not.toBeDisabled();
+    expect(input).not.toHaveAttribute('aria-invalid');
     await userEvent.type(input, 'Jane Smith');
     expect(input.value).toBe('Jane Smith');
   },
@@ -79,7 +82,12 @@ export const WithHint: Story = {
 };
 
 export const ErrorState: Story = {
-  args: { label: 'Username', value: 'john doe', error: 'Spaces are not allowed.' },
+  args: {
+    label: 'Username',
+    value: 'john doe',
+    error: true,
+    errorMessage: 'Spaces are not allowed.',
+  },
   play: async ({ canvasElement }) => {
     await checkA11y(canvasElement);
     const canvas = within(canvasElement);

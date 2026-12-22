@@ -1,5 +1,6 @@
 import { define, EpaperElement, esc, patchAttr, patchText } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
+import { label } from '../../core/i18n';
 
 /**
  * @summary Empty-state placeholder with optional icon, title, description and action.
@@ -9,7 +10,7 @@ import { iconSvg } from '../../core/icons';
  * carries `data-has-desc` whenever a description is present.
  *
  * @attr {string} [icon='doc'] - Icon name from the EPaper icon set.
- * @attr {string} [title='No data'] - Short headline.
+ * @attr {string} [title] - Short headline. Defaults to the string table's `noData` ("No data").
  * @attr {string} [description] - Optional supporting text.
  *
  * @slot action - Trailing action area (e.g. a primary button).
@@ -32,10 +33,10 @@ export class EEmpty extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    const action = this.querySelector<HTMLElement>('[slot="action"]');
+    const action = this.querySelector<HTMLElement>(':scope > [slot="action"]');
     if (action) action.remove();
     const icon = this.getAttribute('icon') || 'doc';
-    const title = this.getAttribute('title') || 'No data';
+    const title = label(this, 'title', 'noData');
     const desc = this.getAttribute('description') || '';
     this.innerHTML = `<div class="ink-empty" role="status"${desc ? ' data-has-desc=""' : ''}>
       <div class="ink-empty__icon" aria-hidden="true">${iconSvg(icon, 48)}</div>
@@ -56,7 +57,7 @@ export class EEmpty extends EpaperElement {
     if (name === 'icon' && this._iconWrap) {
       this._iconWrap.innerHTML = iconSvg(this.getAttribute('icon') || 'doc', 48);
     } else if (name === 'title' && this._titleEl) {
-      patchText(this._titleEl, this.getAttribute('title') || 'No data');
+      patchText(this._titleEl, label(this, 'title', 'noData'));
     } else if (name === 'description') {
       this._syncDescription(this.getAttribute('description') || '');
     }

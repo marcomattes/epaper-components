@@ -129,7 +129,10 @@ export class EWatermark extends EpaperElement {
       ` font-size="${fs}" font-weight="700" letter-spacing="2">` +
       tspans +
       `</text></svg>`;
-    const url = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+    // A lone surrogate — half an emoji cut off by a length limit upstream —
+    // makes `encodeURIComponent` throw, so it is replaced the way a decoder would.
+    const wellFormed = svg.replaceAll(/\p{Surrogate}/gu, '\uFFFD');
+    const url = `url("data:image/svg+xml;utf8,${encodeURIComponent(wellFormed)}")`;
     this._layer.style.backgroundImage = url;
     this._layer.style.backgroundSize = `${gx}px ${gy}px`;
   }

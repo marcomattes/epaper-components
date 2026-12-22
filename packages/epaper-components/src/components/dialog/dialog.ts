@@ -87,8 +87,6 @@ export class EDialog extends EpaperElement {
   private _holdsScrollLock = false;
   /** Whether the native element is in the top layer, as opposed to merely open. */
   private _modal = false;
-  /** Native `close` events to swallow because we caused them ourselves. */
-  private _suppressNativeClose = 0;
 
   connectedCallback() {
     if (!this._wired) {
@@ -113,8 +111,9 @@ export class EDialog extends EpaperElement {
    * Bring the native element back in line with the `open` attribute on
    * connect.
    *
-   * Three cases: never opened (normal path, emits `e-open`); still modal from
-   * before (nothing to do); or open-but-no-longer-modal after a detach, where
+   * Four cases: never opened (normal path, emits `e-open`); still modal from
+   * before (nothing to do); closed by the host while detached, where the native
+   * element is still open and has to follow; or open-but-no-longer-modal, where
    * the equality check in `_syncOpen` would skip `showModal()` and hand back a
    * dialog with no focus trapping and no inertness behind it. That last case
    * re-enters the top layer without emitting a close/open pair, because from
@@ -122,11 +121,13 @@ export class EDialog extends EpaperElement {
    */
   private _restoreOpenState(): void {
     const dialog = this._dialog;
-    if (!dialog || !boolAttr(this, 'open')) return;
-    if (this._modal) return;
+    if (!dialog || this._modal) return;
+    if (!boolAttr(this, 'open')) {
+      if (dialog.open) this._syncOpen(false);
+      return;
+    }
 
     if (dialog.open) {
-      this._suppressNativeClose += 1;
       dialog.close();
       dialog.showModal();
       this._modal = true;
@@ -140,7 +141,10 @@ export class EDialog extends EpaperElement {
   attributeChangedCallback(name: string, old: string | null, val: string | null) {
     if (!this._wired || old === val) return;
     if (name === 'open') {
-      this._syncOpen(val !== null && val !== 'false');
+      // Only a change of state counts: rewriting `open=""` to `open="true"`
+      // is still open and must not report a second opening.
+      const open = val !== null && val !== 'false';
+      if (open !== (old !== null && old !== 'false')) this._syncOpen(open);
     } else if (name === 'heading') {
       if (this._titleEl) patchText(this._titleEl, val ?? '');
       this._syncHeaderVisibility();
@@ -172,7 +176,7 @@ export class EDialog extends EpaperElement {
 
   private _build(): void {
     // Capture authored content before the wrapper replaces our children.
-    const footer = [...this.querySelectorAll<HTMLElement>('[slot="footer"]')];
+    const footer = [...this.querySelectorAll<HTMLElement>(':scope > [slot="footer"]')];
     for (const el of footer) el.remove();
     const body = [...this.childNodes];
 
@@ -238,6 +242,8 @@ export class EDialog extends EpaperElement {
 
   /** `Escape` reaches the native element as `cancel`; veto it when static. */
   private readonly _onCancel = (e: Event): void => {
+    // A file input's own `cancel` bubbles; it says nothing about the dialog.
+    if (e.target !== this._dialog) return;
     if (boolAttr(this, 'static')) {
       e.preventDefault();
       return;
@@ -249,13 +255,14 @@ export class EDialog extends EpaperElement {
     const dialog = this._dialog;
     if (!dialog) return;
     const target = e.target as Element;
-    if (this._closeBtn && target.closest('.ink-dialog__close')) {
+    if (this._closeBtn?.contains(target)) {
       this.close('close-button');
       return;
     }
     // Any descendant marked `data-close` dismisses — lets consumers wire a
-    // Cancel button without writing a listener.
-    if (target.closest('[data-close]')) {
+    // Cancel button without writing a listener. One inside a nested dialog
+    // dismisses that dialog, not this one.
+    if (target.closest('[data-close]')?.closest('dialog') === dialog) {
       this.close('close-button');
       return;
     }
@@ -275,15 +282,14 @@ export class EDialog extends EpaperElement {
   /**
    * Mirror a close the browser performed (Escape, `<form method="dialog">`)
    * onto the attribute. `close` is dispatched asynchronously, so this also
-   * runs after a close we initiated ourselves — by then the attribute is
-   * already gone and removing it again is a no-op that fires nothing.
+   * runs after a close we initiated ourselves. Usually the attribute is already
+   * gone by then and removing it again fires nothing — but when the dialog was
+   * re-opened in the same task, the event is about a state that no longer holds
+   * and acting on it would close the new one.
    */
   private readonly _onNativeClose = (): void => {
+    if (this._dialog?.open) return;
     this._modal = false;
-    if (this._suppressNativeClose > 0) {
-      this._suppressNativeClose -= 1;
-      return;
-    }
     this.removeAttribute('open');
   };
 

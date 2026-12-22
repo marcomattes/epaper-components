@@ -37,6 +37,9 @@ export class EForm extends EpaperElement {
   private _form: HTMLFormElement | null = null;
   private _invalid: HTMLElement[] = [];
   private _invalidQueued = false;
+  /** A submit button was activated in the current task. */
+  private _submitting = false;
+  private _moveFocus = false;
 
   connectedCallback() {
     if (!this._form) {
@@ -53,6 +56,20 @@ export class EForm extends EpaperElement {
       // caught in the capture phase instead. The browser blocks the submit
       // itself, which is why this cannot live in the submit handler above.
       form.addEventListener('invalid', (e) => this._onInvalid(e), true);
+      // Pressing Enter in a field also arrives here, as a synthetic click on
+      // the default button. Validation runs in the same task as the click.
+      form.addEventListener(
+        'click',
+        (e) => {
+          const button = (e.target as Element).closest<HTMLButtonElement | HTMLInputElement>(
+            'button, input',
+          );
+          if (button?.type !== 'submit') return;
+          this._submitting = true;
+          setTimeout(() => (this._submitting = false));
+        },
+        true,
+      );
     }
     this._render();
   }
@@ -78,31 +95,41 @@ export class EForm extends EpaperElement {
 
   /**
    * Collect one validation pass. The browser fires `invalid` once per failing
-   * control in the same task, so the batch is closed on a microtask and
-   * reported as a single event rather than one per field.
+   * control in the same task, so the batch is closed by a zero timeout and
+   * reported as a single event rather than one per field. A microtask is too
+   * early: when the browser itself starts the validation it drains them between
+   * two `invalid` events, and it has not placed focus yet.
    */
   private _onInvalid(event: Event): void {
     const target = event.target;
     if (!(target instanceof HTMLElement) || this._isInternal(target)) return;
     this._invalid.push(target);
+    this._moveFocus ||= this._submitting;
     if (this._invalidQueued) return;
     this._invalidQueued = true;
-    queueMicrotask(() => {
+    setTimeout(() => {
       this._invalidQueued = false;
       const controls = this._invalid;
+      const submitted = this._moveFocus;
       this._invalid = [];
-      if (controls.length === 0 || !this._form) return;
+      this._moveFocus = false;
+      if (!this._form) return;
       for (const control of controls) {
         const item = control.closest('e-form-item');
         if (item instanceof EFormItem) item.showValidationMessage();
       }
-      // The browser focuses the first invalid control itself when that control
-      // is natively focusable, so this only steps in where it left focus
-      // outside the form — a composite control whose validation anchor the
-      // platform cannot focus. Fighting the browser for focus it already
-      // placed would move the user somewhere they did not ask to go.
-      if (!boolAttr(this, 'no-autofocus') && !this._form.contains(document.activeElement)) {
-        EForm._focusControl(controls[0]);
+      // The browser focuses the first invalid control it can focus natively,
+      // which skips a composite such as `<e-rating>` and may land on a later
+      // field. A blocked submission therefore always ends on the first failing
+      // control. A bare `checkValidity()` from a script is not a submission and
+      // must not pull focus away from where the user is typing in this form.
+      const active = document.activeElement;
+      if (
+        !boolAttr(this, 'no-autofocus') &&
+        !controls[0]!.contains(active) &&
+        (submitted || !this._form.contains(active))
+      ) {
+        controls[0]!.focus();
       }
       this.dispatchEvent(
         new CustomEvent('e-invalid', {
@@ -111,27 +138,6 @@ export class EForm extends EpaperElement {
         }),
       );
     });
-  }
-
-  /**
-   * Move focus onto a blocked control.
-   *
-   * `HTMLElement.focus()` on the host is a no-op for a composite control:
-   * `<e-rating>`, `<e-pin-input>`, `<e-keypad>`, `<e-signature>` and the two
-   * groups take no tabindex of their own, so the promised "focus moves to the
-   * first failing control" left the user on the submit button with no
-   * indication of where the problem was. Falling back to the first focusable
-   * element the control rendered puts the caret where the answer goes.
-   */
-  private static _focusControl(control: HTMLElement | undefined): void {
-    if (!control) return;
-    const before = control.ownerDocument.activeElement;
-    control.focus();
-    if (control.ownerDocument.activeElement !== before) return;
-    const focusable = control.querySelector<HTMLElement>(
-      'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    focusable?.focus();
   }
 
   private _render(): void {
@@ -189,15 +195,18 @@ export class EFormItem extends EpaperElement {
       // A value change is the user's answer to the error, so drop a message
       // taken from the control's validity once it is satisfied. Listening on
       // `this` keeps the listener collected with the element — no `onGlobal`.
-      this.addEventListener('change', () => {
+      // `e-change` as well as `change`: a control operated through buttons
+      // (`<e-rating>`, `<e-select>`) never fires the native event.
+      const settle = (): void => {
         if (this._validationError === null) return;
         const control = this._resolvedControl as
-          (HTMLElement & { checkValidity?(): boolean }) | null;
-        if (control?.checkValidity?.() !== false) {
-          this._validationError = null;
-          this._render();
-        }
-      });
+          (HTMLElement & { validity?: ValidityState }) | null;
+        if (control?.validity?.valid === false) return;
+        this._validationError = null;
+        this._render();
+      };
+      this.addEventListener('change', settle);
+      this.addEventListener('e-change', settle);
     }
     // Children can arrive after the wrap: a parser-inserted control when the
     // element upgrades early, or a host that builds the item first and appends
@@ -380,10 +389,13 @@ export class EFormItem extends EpaperElement {
     if (!control.id) control.id = randId('e-field');
     if (this._labelEl) this._labelEl.htmlFor = control.id;
 
-    if (label && (!control.hasAttribute('aria-label') || this._labelApplied)) {
-      control.setAttribute('aria-label', label);
+    // A control that renders its own `label` is already named by it; replacing
+    // "I accept the terms" with the row's "Terms" would hide the visible text.
+    const name = control.hasAttribute('label') ? null : label;
+    if (name && (!control.hasAttribute('aria-label') || this._labelApplied)) {
+      control.setAttribute('aria-label', name);
       this._labelApplied = true;
-    } else if (!label && this._labelApplied) {
+    } else if (!name && this._labelApplied) {
       control.removeAttribute('aria-label');
       this._labelApplied = false;
     }

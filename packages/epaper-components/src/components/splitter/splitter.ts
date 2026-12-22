@@ -84,8 +84,8 @@ export class ESplitter extends EpaperElement {
   }
 
   private _build(): void {
-    const first = this.querySelector<HTMLElement>('[slot="a"]');
-    const second = this.querySelector<HTMLElement>('[slot="b"]');
+    const first = this.querySelector<HTMLElement>(':scope > [slot="a"]');
+    const second = this.querySelector<HTMLElement>(':scope > [slot="b"]');
     const wrap = document.createElement('div');
     wrap.className = 'ink-splitter';
 

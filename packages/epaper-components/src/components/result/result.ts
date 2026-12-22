@@ -45,7 +45,7 @@ export class EResult extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    const action = this.querySelector<HTMLElement>('[slot="action"]');
+    const action = this.querySelector<HTMLElement>(':scope > [slot="action"]');
     if (action) action.remove();
     const status = this._status();
     const title = this.getAttribute('title') || '';

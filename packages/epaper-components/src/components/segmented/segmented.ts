@@ -69,6 +69,14 @@ export class ESegmented extends EpaperElement {
     if (this._wired) this._syncSelection();
   }
 
+  /** Selected segment value, `''` when none is. Mirrors the `value` attribute (since v2.1.0). */
+  get value(): string {
+    return this.getAttribute('value') ?? '';
+  }
+  set value(v: string) {
+    this.setAttribute('value', v ?? '');
+  }
+
   private readonly _onClick = (e: Event): void => {
     const btn = (e.target as Element).closest<HTMLButtonElement>('.ink-segmented__btn');
     if (!btn || !this.contains(btn)) return;

@@ -1,7 +1,7 @@
 // Unit tests for the form-associated base class, driven through throwaway
 // subclasses registered under `x-bfc-*` tags. This covers the paths no
 // shipped component reaches: the FormData/File restore hooks and their
-// default throws, every `ValidityState` flag being forwarded, and the
+// keep-the-value defaults, every `ValidityState` flag being forwarded, and the
 // deferred-validation contract that keeps `aria-invalid` off an untouched
 // `required` control, plus the `required="false"` reading shared by every
 // composite control.
@@ -11,13 +11,14 @@
 // `super()`.
 import { describe, it, expect, beforeAll } from 'vitest';
 import { BaseFormControl } from './base-form-control';
+import { page } from 'vitest/browser';
 import { t } from './i18n';
 
 /* --------------------------------------------------------------------- *
  * Throwaway subclasses
  * --------------------------------------------------------------------- */
 
-/** Plain string control with no extra hooks — the FormData/File defaults throw. */
+/** Plain string control with no extra hooks — the FormData/File defaults apply. */
 class PlainControl extends BaseFormControl<string> {
   protected serialize(v: string): string {
     return v;
@@ -781,17 +782,136 @@ describe('formStateRestoreCallback', () => {
     expect(el.value!.name).toBe('restored.txt');
   });
 
-  it('the default parseFormData throws, naming the subclass', () => {
+  it('keeps the current value when parseFormData() is not implemented', () => {
     const el = make<PlainControl>('x-bfc-plain');
-    expect(() => el.formStateRestoreCallback(new FormData())).toThrow(
-      'PlainControl: parseFormData() not implemented for FormData restore.',
-    );
+    el.value = 'kept';
+    expect(() => el.formStateRestoreCallback(new FormData())).not.toThrow();
+    expect(el.value).toBe('kept');
   });
 
-  it('the default parseFile throws, naming the subclass', () => {
+  it('keeps the current value when parseFile() is not implemented', () => {
     const el = make<PlainControl>('x-bfc-plain');
-    expect(() => el.formStateRestoreCallback(new File(['x'], 'a.txt'))).toThrow(
-      'PlainControl: parseFile() not implemented for File restore.',
-    );
+    el.value = 'kept';
+    expect(() => el.formStateRestoreCallback(new File(['x'], 'a.txt'))).not.toThrow();
+    expect(el.value).toBe('kept');
+  });
+});
+
+describe('reflected boolean properties', () => {
+  it.each([
+    ['disabled', 'disabled'],
+    ['required', 'required'],
+    ['readOnly', 'readonly'],
+  ] as const)('%s reflects onto the attribute and back', (prop, attr) => {
+    const el = make<PlainControl>('x-bfc-plain');
+    expect(el[prop]).toBe(false);
+    el[prop] = true;
+    expect(el.getAttribute(attr)).toBe('');
+    expect(el[prop]).toBe(true);
+    // Re-assigning the same state must not rewrite the attribute.
+    el.setAttribute(attr, 'authored');
+    el[prop] = true;
+    expect(el.getAttribute(attr)).toBe('authored');
+    el[prop] = false;
+    expect(el.hasAttribute(attr)).toBe(false);
+  });
+
+  it('reads "false" as off for required/readonly, but as disabled for disabled', () => {
+    const el = make<PlainControl>('x-bfc-plain');
+    for (const attr of ['required', 'readonly', 'disabled']) el.setAttribute(attr, 'false');
+    expect(el.required).toBe(false);
+    expect(el.readOnly).toBe(false);
+    expect(el.disabled).toBe(true);
+    expect(el.willValidate).toBe(false);
+    el.required = true;
+    expect(el.getAttribute('required')).toBe('');
+  });
+});
+
+describe('properties set before the element is defined', () => {
+  it('re-assigns them through the accessors once the control has rendered', async () => {
+    const form = document.createElement('form');
+    const el = document.createElement('x-bfc-late') as HTMLElement & {
+      value: string;
+      disabled: boolean;
+    };
+    el.setAttribute('name', 'late');
+    el.value = 'early';
+    form.appendChild(el);
+    document.body.appendChild(form);
+    forms.push(form);
+
+    class LateControl extends PlainControl {
+      connectedCallback(): void {
+        this.appendChild(document.createElement('input'));
+      }
+    }
+    customElements.define('x-bfc-late', LateControl);
+    await Promise.resolve();
+    expect(Object.hasOwn(el, 'value')).toBe(false);
+    expect(new FormData(form).get('late')).toBe('early');
+  });
+});
+
+describe('host name and description', () => {
+  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+  it('forwards host ARIA to the inner control and follows later changes', async () => {
+    const { el } = inForm(make<NativeControl>('x-bfc-native'), 'n');
+    el.setAttribute('aria-label', 'First');
+    el.setAttribute('aria-describedby', 'd1');
+    await settle();
+    expect(el.control.getAttribute('aria-label')).toBe('First');
+    expect(el.control.getAttribute('aria-describedby')).toBe('d1');
+
+    el.setAttribute('aria-label', 'Second');
+    el.setAttribute('aria-labelledby', 'elsewhere');
+    el.removeAttribute('aria-describedby');
+    await settle();
+    expect(el.control.getAttribute('aria-label')).toBe('Second');
+    expect(el.control.getAttribute('aria-labelledby')).toBe('elsewhere');
+    expect(el.control.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('leaves an attribute the control set itself alone', async () => {
+    const el = make<NativeControl>('x-bfc-native');
+    el.control.setAttribute('aria-label', 'Own');
+    el.setAttribute('aria-label', 'Host');
+    inForm(el, 'n');
+    await settle();
+    expect(el.control.getAttribute('aria-label')).toBe('Own');
+  });
+
+  it('moves on to a new inner element after a re-render', async () => {
+    const { el } = inForm(make<NativeControl>('x-bfc-native'), 'n');
+    el.setAttribute('aria-label', 'Name');
+    await settle();
+    el.replaceChildren();
+    await settle();
+    const next = document.createElement('input');
+    el.appendChild(next);
+    await settle();
+    expect(next.getAttribute('aria-label')).toBe('Name');
+  });
+
+  it('keeps the current value of a popup trigger in its name', async () => {
+    const el = make<PlainControl>('x-bfc-plain');
+    el.innerHTML = '<button type="button" aria-haspopup="listbox"><span>Apple</span></button>';
+    el.setAttribute('aria-label', 'Fruit');
+    inForm(el, 'p');
+    await settle();
+    await expect
+      .element(page.elementLocator(el).getByRole('button', { name: 'Fruit Apple', exact: true }))
+      .toBeInTheDocument();
+
+    const heading = document.createElement('p');
+    heading.id = 'x-bfc-heading';
+    heading.textContent = 'Heading';
+    el.after(heading);
+    el.setAttribute('aria-labelledby', heading.id);
+    await settle();
+    await expect
+      .element(page.elementLocator(el).getByRole('button', { name: 'Heading Apple', exact: true }))
+      .toBeInTheDocument();
   });
 });

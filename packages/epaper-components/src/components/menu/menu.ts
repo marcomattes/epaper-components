@@ -62,6 +62,9 @@ export class EMenu extends EpaperElement {
       this._wired = true;
       this._items = this._collectItems(this);
       this._build();
+    } else {
+      // Nothing observed the items while the host was detached.
+      this._sync();
     }
     this.addEventListener('click', this._onClick);
     this.addEventListener('keydown', this._onKeydown);
@@ -87,10 +90,12 @@ export class EMenu extends EpaperElement {
    * paths.
    */
   private readonly _sync = (): void => {
+    const items = this._collectItems(this);
+    if (EMenu._sameItems(items, this._items)) return;
     const wasOpen = [...this._byValue]
       .filter(([, rendered]) => rendered.open)
       .map(([value]) => value);
-    this._items = this._collectItems(this);
+    this._items = items;
     this._build();
     for (const value of wasOpen) {
       const rendered = this._byValue.get(value);
@@ -100,6 +105,24 @@ export class EMenu extends EpaperElement {
       }
     }
   };
+
+  /** Whether two reads of the authored tree would render the same rows. */
+  private static _sameItems(a: MenuItem[], b: MenuItem[]): boolean {
+    return (
+      a.length === b.length &&
+      a.every((item, i) => {
+        const other = b[i];
+        return (
+          item.carrier === other.carrier &&
+          item.value === other.value &&
+          item.label === other.label &&
+          item.icon === other.icon &&
+          item.badge === other.badge &&
+          EMenu._sameItems(item.children, other.children)
+        );
+      })
+    );
+  }
 
   disconnectedCallback() {
     runCleanups(this);

@@ -1,12 +1,25 @@
-import { boolAttr, define, EpaperElement, intAttr, patchAttr, patchText } from '../../core/dom';
+import {
+  boolAttr,
+  define,
+  EpaperElement,
+  intAttr,
+  patchAttr,
+  patchBoolAttr,
+  patchText,
+} from '../../core/dom';
 import { hm, parseHM, parseYMD, ymd } from '../../core/date';
 import { isCalendarEvents } from '../../core/data';
+import { reflectJson } from '../../core/json-prop';
 import { formatDate } from '../../core/format';
 import { label, t } from '../../core/i18n';
 import type { CalendarEvent, CalendarEventStatus } from '../../core/types';
 
 const DAY_MINUTES = 24 * 60;
 const WEEK_DAYS = 7;
+/** `--ink-agenda-track-h`'s default, for a track that has no layout yet. */
+const NOMINAL_TRACK_PX = 420;
+/** Below this an entry has no room for its time and its title on two lines. */
+const TWO_LINE_PX = 40;
 const STATUSES: ReadonlySet<string> = new Set(['confirmed', 'tentative', 'cancelled']);
 
 /** A block as it is positioned on the track: percentages of the visible window. */
@@ -30,6 +43,12 @@ const RANGE_START: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short'
 const RANGE_END: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
 
 const pct = (value: number): number => Math.round(value * 100) / 100;
+
+const STATUS_KEY = {
+  confirmed: 'eventConfirmed',
+  tentative: 'eventTentative',
+  cancelled: 'eventCancelled',
+} as const satisfies Record<CalendarEventStatus, string>;
 
 const readStatus = (raw: string | undefined): CalendarEventStatus | null =>
   raw && STATUSES.has(raw) ? (raw as CalendarEventStatus) : null;
@@ -61,7 +80,9 @@ function readNow(raw: string | null): { date: string | null; minutes: number } |
  * {@link CalendarEvent} shape `<e-calendar>` reads, so one dataset feeds both.
  * An entry without `start` is an all-day entry and is listed above the axis;
  * a timed entry is drawn as a block whose height is its actual duration, and
- * the free time between two blocks is labelled rather than left blank.
+ * the free time between two blocks is labelled rather than left blank. An entry
+ * too short for two lines puts its time and title on one, the title first in
+ * line for the space.
  *
  * Like `<e-last-updated>`, the component owns no timer: the "now" marker is
  * drawn only when the `now` attribute is set, and moves only when the host
@@ -69,7 +90,7 @@ function readNow(raw: string | null): { date: string | null; minutes: number } |
  *
  * @attr {string} [date] - Anchor day in `YYYY-MM-DD`. Defaults to the current date.
  * @attr {'day'|'week'} [view='day'] - Single day, or the week containing `date`.
- * @attr {string} [events='[]'] - JSON-encoded array of `{date, title, start?, end?, status?}`.
+ * @attr {string} [events='[]'] - JSON-encoded array of `{date, title, start?, end?, status?}`. The `events` property takes the array itself (since v2.1.0).
  * @attr {number} [start-hour=8] - First hour of the visible axis (0–23).
  * @attr {number} [end-hour=18] - Last hour of the visible axis (1–24).
  * @attr {string} [now] - ISO timestamp or `HH:MM` for the "now" marker. Unset hides it.
@@ -108,6 +129,7 @@ export class EAgenda extends EpaperElement {
   ];
 
   private _wired = false;
+  private _events: CalendarEvent[] = [];
   private readonly _eventMap = new Map<string, CalendarEvent[]>();
 
   /* DOM references */
@@ -135,25 +157,38 @@ export class EAgenda extends EpaperElement {
     this._render();
   }
 
-  private _parseEvents(): void {
-    let events: CalendarEvent[] = [];
+  /**
+   * Entries as objects (since v2.1.0). Assign an array or a JSON string; it is
+   * reflected to the `events` attribute. Mutating the returned array does not
+   * re-render — assign it again.
+   */
+  get events(): CalendarEvent[] {
+    return this._wired ? this._events : this._readEvents().events;
+  }
+  set events(v: CalendarEvent[] | string | null | undefined) {
+    reflectJson(this, 'events', v);
+  }
+
+  private _readEvents(): { events: CalendarEvent[]; error: Error | null } {
     try {
       const parsed: unknown = JSON.parse(this.getAttribute('events') || '[]');
       if (!isCalendarEvents(parsed)) {
         throw new TypeError('Expected an array of {date, title} calendar events.');
       }
-      events = parsed;
+      return { events: parsed, error: null };
     } catch (err) {
+      return { events: [], error: err instanceof Error ? err : new Error(String(err)) };
+    }
+  }
+
+  private _parseEvents(): void {
+    const { events, error } = this._readEvents();
+    this._events = events;
+    if (error) {
       // Reported, not swallowed — see `<e-calendar>`, which reads the same
       // attribute and now says so too.
       this.dispatchEvent(
-        new CustomEvent('e-error', {
-          detail: {
-            error: err instanceof Error ? err : new Error(String(err)),
-            source: 'events',
-          },
-          bubbles: true,
-        }),
+        new CustomEvent('e-error', { detail: { error, source: 'events' }, bubbles: true }),
       );
     }
     this._eventMap.clear();
@@ -325,6 +360,9 @@ export class EAgenda extends EpaperElement {
     this._syncCount(this._heads, columns.length, 'div', 'ink-agenda__col-head');
     this._syncCount(this._tracks, columns.length, 'div', 'ink-agenda__track');
 
+    const firstTrack = this._tracks.firstElementChild as HTMLElement;
+    const trackPx = firstTrack.offsetHeight || NOMINAL_TRACK_PX;
+
     columns.forEach(({ key, day }, index) => {
       const headCell = this._heads!.children[index] as HTMLElement;
       patchAttr(headCell, 'hidden', week ? null : '');
@@ -339,7 +377,7 @@ export class EAgenda extends EpaperElement {
       patchAttr(track, 'data-date', key);
       patchAttr(track, 'role', 'list');
       patchAttr(track, 'aria-label', formatDate(this, day, { dateStyle: 'full' }));
-      this._renderTrack(track, this._blocksFor(key));
+      this._renderTrack(track, this._blocksFor(key), trackPx);
       this._renderNow(track, now, key, columns.length === 1);
     });
   }
@@ -392,7 +430,7 @@ export class EAgenda extends EpaperElement {
     }
   }
 
-  private _renderTrack(track: HTMLElement, blocks: AgendaBlock[]): void {
+  private _renderTrack(track: HTMLElement, blocks: AgendaBlock[], trackPx: number): void {
     // Blocks are positioned children, the marker is the last child: keep the
     // marker out of the count so it is never recycled as a block.
     const marker = track.querySelector<HTMLElement>('.ink-agenda__now');
@@ -419,11 +457,15 @@ export class EAgenda extends EpaperElement {
       element.style.top = `${block.top}%`;
       element.style.height = `${block.height}%`;
       patchAttr(element, 'data-status', block.status);
+      const compact = block.kind === 'event' && (block.height / 100) * trackPx < TWO_LINE_PX;
+      patchBoolAttr(element, 'data-compact', compact);
       patchAttr(element, 'role', 'listitem');
       patchAttr(
         element,
         'aria-label',
-        [block.time, block.label, block.status].filter(Boolean).join(' '),
+        [block.time, block.label, block.status && t(this, STATUS_KEY[block.status])]
+          .filter(Boolean)
+          .join(' '),
       );
       patchText(element.children[0] as HTMLElement, block.time);
       patchText(element.children[1] as HTMLElement, block.label);

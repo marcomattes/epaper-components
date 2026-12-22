@@ -53,6 +53,7 @@ export class EPinInput extends BaseFormControl {
 
   connectedCallback() {
     if (this._wired) return;
+    this.upgradeProperties();
     this._wired = true;
     const root = document.createElement('div');
     root.className = 'ink-pin';
@@ -71,7 +72,7 @@ export class EPinInput extends BaseFormControl {
     this.replaceChildren(root);
 
     this._value = this._normalize(
-      this.getAttribute('value') ?? this.getAttribute('default-value') ?? '',
+      this._presetValue ?? this.getAttribute('value') ?? this.getAttribute('default-value') ?? '',
     );
     this._buildBoxes();
     this._syncTexts();
@@ -109,6 +110,7 @@ export class EPinInput extends BaseFormControl {
     return this._value;
   }
   override set value(v: string) {
+    if (!this._wired) this._presetValue = v ?? '';
     const next = this._normalize(v ?? '');
     this._value = next;
     this.internals.setFormValue(next);
@@ -133,8 +135,11 @@ export class EPinInput extends BaseFormControl {
 
   /** Focus the first empty box, or the last one when the code is complete. */
   focusNext(): void {
-    const index = Math.min(this._value.length, this._boxes.length - 1);
-    this._boxes[index]?.focus();
+    this.focus();
+  }
+
+  protected override focusTarget(): HTMLElement | null {
+    return this._boxes[Math.min(this._value.length, this._boxes.length - 1)] ?? null;
   }
 
   private _length(): number {
@@ -251,6 +256,11 @@ export class EPinInput extends BaseFormControl {
     }
   }
 
+  protected override syncHostAria(): void {
+    this._syncTexts();
+    super.syncHostAria();
+  }
+
   private _syncTexts(): void {
     if (!this._labelEl || !this._hintEl || !this._group) return;
     const label = this.getAttribute('label') || '';
@@ -259,11 +269,7 @@ export class EPinInput extends BaseFormControl {
     const hint = this.getAttribute('hint') || '';
     patchText(this._hintEl, hint);
     patchAttr(this._hintEl, 'hidden', hint ? null : '');
-    patchAttr(
-      this._group,
-      'aria-label',
-      label || this.getAttribute('aria-label') || t(this, 'code'),
-    );
+    patchAttr(this._group, 'aria-label', label || this.hostName() || t(this, 'code'));
   }
 
   private _paint(): void {

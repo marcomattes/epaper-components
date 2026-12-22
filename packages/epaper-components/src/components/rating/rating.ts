@@ -73,8 +73,11 @@ export class ERating extends BaseFormControl<number> {
 
   connectedCallback() {
     if (!this._wired) {
+      this.upgradeProperties();
       this._wired = true;
-      this._value = this._clamp(this._readValue('value', this._readValue('default-value', 0)));
+      this._value = this._clamp(
+        this._presetValue ?? this._readValue('value', this._readValue('default-value', 0)),
+      );
       this.internals.setFormValue(this.serialize(this._value));
       this._build();
       this._syncSymbols();
@@ -122,6 +125,7 @@ export class ERating extends BaseFormControl<number> {
     return this._value;
   }
   override set value(v: number) {
+    if (!this._wired) this._presetValue = Number(v);
     const next = this._clamp(Number(v));
     this._value = next;
     this.internals.setFormValue(this.serialize(next));
@@ -281,6 +285,11 @@ export class ERating extends BaseFormControl<number> {
     return svg;
   }
 
+  protected override syncHostAria(): void {
+    this._syncTexts();
+    super.syncHostAria();
+  }
+
   private _syncTexts(): void {
     if (!this._labelEl || !this._hintEl || !this._group) return;
     const label = this.getAttribute('label') || '';
@@ -289,11 +298,7 @@ export class ERating extends BaseFormControl<number> {
     patchAttr(this._labelEl, 'hidden', label ? null : '');
     if (this._hintEl.textContent !== hint) this._hintEl.textContent = hint;
     patchAttr(this._hintEl, 'hidden', hint ? null : '');
-    patchAttr(
-      this._group,
-      'aria-label',
-      label || this.getAttribute('aria-label') || t(this, 'rating'),
-    );
+    patchAttr(this._group, 'aria-label', label || this.hostName() || t(this, 'rating'));
   }
 
   /**

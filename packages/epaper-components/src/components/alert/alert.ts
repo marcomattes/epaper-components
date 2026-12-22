@@ -9,6 +9,7 @@ import {
   runCleanups,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
+import { t } from '../../core/i18n';
 
 type Variant = 'info' | 'success' | 'warning' | 'error';
 
@@ -115,7 +116,7 @@ export class EAlert extends EpaperElement {
   }
 
   private _build(): void {
-    const action = this.querySelector<HTMLElement>('[slot="action"]');
+    const action = this.querySelector<HTMLElement>(':scope > [slot="action"]');
     if (action) action.remove();
     const body = [...this.childNodes];
 
@@ -132,7 +133,7 @@ export class EAlert extends EpaperElement {
         <div class="ink-alert__body"></div>
       </div>
       <div class="ink-alert__action"></div>
-      <button type="button" class="ink-alert__close" aria-label="Dismiss">${iconSvg('close', 16)}</button>`;
+      <button type="button" class="ink-alert__close" aria-label="${esc(t(this, 'dismiss'))}">${iconSvg('close', 16)}</button>`;
 
     this._iconEl = root.querySelector('.ink-alert__icon');
     this._headingEl = root.querySelector('.ink-alert__heading');

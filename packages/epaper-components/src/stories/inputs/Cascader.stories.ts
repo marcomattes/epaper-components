@@ -91,9 +91,9 @@ export const Drilldown: Story = {
     const cas = canvasElement.querySelector('e-cascader') as HTMLElement;
     const trigger = () => cas.querySelector<HTMLElement>('[data-trigger]')!;
     const menu = () => cas.querySelector<HTMLElement>('.ink-cascader__menu')!;
-    expect(menu().hidden).toBe(true);
+    expect(menu().checkVisibility()).toBe(false);
     await userEvent.click(trigger());
-    expect(menu().hidden).toBe(false);
+    expect(menu().checkVisibility()).toBe(true);
 
     const pick = (val: string) =>
       userEvent.click(cas.querySelector<HTMLElement>(`.ink-cascader__item[data-value="${val}"]`)!);
@@ -109,9 +109,9 @@ export const Drilldown: Story = {
     expect(cas.getAttribute('value')).toBe('clothing,men');
 
     await userEvent.click(trigger());
-    expect(menu().hidden).toBe(false);
+    expect(menu().checkVisibility()).toBe(true);
     document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-    expect(menu().hidden).toBe(true);
+    expect(menu().checkVisibility()).toBe(false);
   },
 };
 
@@ -135,7 +135,7 @@ export const KeyboardNavigation: Story = {
     // Open via ArrowDown on trigger.
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}');
-    expect(menu().hidden).toBe(false);
+    expect(menu().checkVisibility()).toBe(true);
     expect((document.activeElement as HTMLElement).dataset['value']).toBe('electronics');
 
     // ArrowDown moves within column.
@@ -157,13 +157,13 @@ export const KeyboardNavigation: Story = {
     // Enter on a leaf selects.
     await userEvent.keyboard('{ArrowRight}{Enter}');
     expect(cas.getAttribute('value')).toBe('electronics,phones,android');
-    expect(menu().hidden).toBe(true);
+    expect(menu().checkVisibility()).toBe(false);
 
     // Escape closes when reopened.
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}');
-    expect(menu().hidden).toBe(false);
+    expect(menu().checkVisibility()).toBe(true);
     await userEvent.keyboard('{Escape}');
-    expect(menu().hidden).toBe(true);
+    expect(menu().checkVisibility()).toBe(false);
   },
 };

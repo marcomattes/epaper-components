@@ -83,7 +83,7 @@ export class ECardImage extends EpaperElement {
 
   connectedCallback() {
     if (!this._section) {
-      const footer = this.querySelector<HTMLElement>('[slot="footer"]');
+      const footer = this.querySelector<HTMLElement>(':scope > [slot="footer"]');
       if (footer) footer.remove();
       this._footerSlot = footer;
       const body = document.createElement('div');
