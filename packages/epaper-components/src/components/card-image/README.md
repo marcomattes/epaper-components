@@ -2,27 +2,46 @@
 
 # `<e-card-image>`
 
-<p><img alt="e-card-image screenshot" src="../__tests__/__screenshots__/display-cardimage--hatchcover.png" width="480" /></p>
+<p><img alt="e-card-image screenshot" src="../__tests__/__screenshots__/display-cardimage-hatchcover-chromium-linux.png" width="480" /></p>
 
 Card variant with a top cover area and optional footer slot.
+
+The `cover` attribute has three modes, resolved in this order:
+
+1. **Hatch** — `hatch`, or any value starting with `hatch`, paints the
+   dithered cover pattern.
+2. **Image** — a value that unambiguously reads as an image URL (`https://…`,
+   `data:image/…`, `blob:…`, a `/`-, `./`- or `../`-rooted path, or a known
+   image extension) renders an `<img>` filling the cover. A value containing
+   whitespace is never treated as a URL.
+3. **Text** — everything else is rendered as literal cover text, exactly as
+   before v2.0.0.
+
+When the image fails to load the cover falls back to the hatch pattern and
+shows `cover-alt` as text, mirroring `<e-image>`'s placeholder behaviour.
+
+Since v1.0.1.
 
 > Source: [card-image.ts](./card-image.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | — | Title rendered in the header. |
-| `eyebrow` | `string` | — | Small label rendered above the title. |
-| `cover` | `string` | — | Cover content. Use `hatch` (or any value starting with `hatch`) for the hatch pattern; otherwise the value is rendered as text. |
+| Attribute   | Type     | Default | Description                                                                                               |
+| ----------- | -------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `title`     | `string` | —       | Title rendered in the header.                                                                             |
+| `eyebrow`   | `string` | —       | Small label rendered above the title.                                                                     |
+| `cover`     | `string` | —       | Cover content: a hatch keyword, an image URL, or literal text. See above.                                 |
+| `cover-alt` | `string` | —       | Alternative text for an image cover. Also shown as the fallback label when the image fails. @since v2.0.0 |
 
 ## Events
 
-_None._
+| Event     | Detail                         | Description                                                                            |
+| --------- | ------------------------------ | -------------------------------------------------------------------------------------- |
+| `e-error` | `CustomEvent<{value: string}>` | Fired when an image cover fails to load. `value` is the URL that failed. @since v2.0.0 |
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
-| _(default)_ | Default slot for the card body. |
-| `footer` | Footer area rendered below the body. |
+| Slot        | Description                          |
+| ----------- | ------------------------------------ |
+| _(default)_ | Default slot for the card body.      |
+| `footer`    | Footer area rendered below the body. |

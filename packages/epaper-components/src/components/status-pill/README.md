@@ -2,21 +2,36 @@
 
 # `<e-status-pill>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-status-pill screenshot" src="../__tests__/__screenshots__/display-statuspill-allbuiltins-chromium-linux.png" width="480" /></p>
 
 Single-value status pill with a symbol-and-text cue.
+
+The one-value counterpart to `e-status-board`: the "free / busy",
+"in stock / sold out", "running / stopped" marker that a door sign, shelf
+label or machine tile leads with. Its vocabulary is open — `statuses`
+declares any keys the deployment needs, so a room sign says "Belegt"
+instead of bending occupancy onto `warning`.
+
+Meaning is never carried by colour alone: every state renders a symbol and
+a word, which is what makes it readable on a greyscale panel.
+
+The label resolves in this order: the `label` attribute, then the element's
+own text content, then the vocabulary entry. Text children are honoured
+rather than discarded, matching how `e-badge` and `e-tag` treat theirs.
+
+Since v2.0.0.
 
 > Source: [status-pill.ts](./status-pill.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `status` | `string` | `'neutral'` | Status key. One of the built-in `ok`/`warning`/`critical`/`offline`/`neutral`, or any key declared in `statuses`. |
-| `statuses` | `string` | — | JSON map of status keys to `{symbol, label}`, merged over the built-ins. |
-| `label` | `string` | — | Overrides the label text for the current status. |
-| `size` | `'sm'\|'md'\|'lg'` | `'md'` | Type scale. `lg` reads across a room. |
-| `announce` | `boolean` | — | Exposes the pill as a polite live region so a status change is announced. |
+| Attribute  | Type               | Default     | Description                                                                                                       |
+| ---------- | ------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `status`   | `string`           | `'neutral'` | Status key. One of the built-in `ok`/`warning`/`critical`/`offline`/`neutral`, or any key declared in `statuses`. |
+| `statuses` | `string`           | —           | JSON map of status keys to `{symbol, label}`, merged over the built-ins.                                          |
+| `label`    | `string`           | —           | Overrides the label text for the current status.                                                                  |
+| `size`     | `'sm'\|'md'\|'lg'` | `'md'`      | Type scale. `lg` reads across a room.                                                                             |
+| `announce` | `boolean`          | —           | Exposes the pill as a polite live region so a status change is announced.                                         |
 
 ## Events
 
@@ -24,6 +39,6 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                                                 |
+| ----------- | ----------------------------------------------------------- |
 | _(default)_ | Optional text label, used when no `label` attribute is set. |

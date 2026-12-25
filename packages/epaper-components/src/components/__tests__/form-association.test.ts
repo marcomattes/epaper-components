@@ -1,6 +1,7 @@
 // Smoke tests for the form-association migration. Each interactive form
 // component must round-trip through `new FormData(form)` when given a `name`.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 
 beforeAll(async () => {
   await import('../input/input');
@@ -169,7 +170,7 @@ describe('form association', () => {
     expect(submitted).toBe(1);
   });
 
-  it('e-button type="reset" triggers formResetCallback on form controls', () => {
+  it('e-button type="reset" triggers formResetCallback on form controls', async () => {
     const form = mount(
       `<form>
         <e-input name="x" default-value="abc" value="xyz"></e-input>
@@ -180,10 +181,12 @@ describe('form association', () => {
     expect(input.value).toBe('xyz');
     const btn = form.querySelector('e-button')!.firstElementChild as HTMLButtonElement;
     btn.click();
+    // A native reset queues `formResetCallback` as a custom element reaction.
+    await settle();
     expect(input.value).toBe('abc');
   });
 
-  it('form reset clears a previously-surfaced validation error', () => {
+  it('form reset clears a previously-surfaced validation error', async () => {
     const form = mount(
       `<form>
         <e-input name="x" required default-value="ok"></e-input>
@@ -200,6 +203,7 @@ describe('form association', () => {
 
     const btn = form.querySelector('e-button')!.firstElementChild as HTMLButtonElement;
     btn.click();
+    await settle();
 
     expect((host as unknown as { value: string }).value).toBe('ok');
     expect(inner.getAttribute('aria-invalid')).not.toBe('true');
@@ -261,7 +265,7 @@ describe('form association', () => {
     expect(list.hidden).toBe(true);
   });
 
-  it('e-upload max-files marks the control invalid', () => {
+  it('e-upload max-files refuses the surplus without blocking the form', () => {
     const form = mount(`<form><e-upload name="f" multiple max-files="1"></e-upload></form>`);
     const upload = form.querySelector('e-upload') as HTMLElement & {
       value: File[];
@@ -276,7 +280,10 @@ describe('form association', () => {
     drop.dispatchEvent(
       new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }),
     );
-    expect(upload.checkValidity()).toBe(false);
+    // Nothing was taken over, so nothing the form holds is invalid.
+    expect(upload.value).toEqual([]);
+    expect(upload.checkValidity()).toBe(true);
+    expect(upload.querySelector('.ink-error')!.checkVisibility()).toBe(true);
   });
 
   it('e-input-number value round-trips through FormData', () => {
@@ -1179,8 +1186,6 @@ describe('disabled form controls', () => {
  * ===================================================================== */
 
 describe('e-form validation reporting', () => {
-  // `e-button` keeps its inner <button type="button"> and calls
-  // requestSubmit() itself, so the host carries the submit intent.
   const submitButton = (root: HTMLElement): HTMLElement =>
     root.querySelector<HTMLElement>('e-button[type="submit"] button')!;
 
@@ -1508,5 +1513,370 @@ describe('option-driven controls keep value and validity across an unrelated opt
     await settle();
     expect(el.value).toBe('a');
     expect(el.checkValidity()).toBe(true);
+  });
+});
+
+/* ===================================================================== *
+ * v2.1.0 — the controls as a user, a <label> and a framework see them
+ * ===================================================================== */
+
+const TREE = '[{"value":"a","label":"A"},{"value":"b","label":"B"}]';
+
+/** Every control, with the role that has to carry its name. */
+const allControls: Array<{ tag: string; html: string; role: string }> = [
+  { tag: 'e-input', html: '<e-input id="c"></e-input>', role: 'textbox' },
+  { tag: 'e-textarea', html: '<e-textarea id="c"></e-textarea>', role: 'textbox' },
+  { tag: 'e-checkbox', html: '<e-checkbox id="c"></e-checkbox>', role: 'checkbox' },
+  { tag: 'e-toggle', html: '<e-toggle id="c"></e-toggle>', role: 'switch' },
+  { tag: 'e-rating', html: '<e-rating id="c"></e-rating>', role: 'radiogroup' },
+  { tag: 'e-pin-input', html: '<e-pin-input id="c"></e-pin-input>', role: 'group' },
+  { tag: 'e-keypad', html: '<e-keypad id="c"></e-keypad>', role: 'group' },
+  { tag: 'e-input-number', html: '<e-input-number id="c"></e-input-number>', role: 'spinbutton' },
+  {
+    tag: 'e-checkbox-group',
+    html: '<e-checkbox-group id="c"><e-cbox-option value="a" label="A"></e-cbox-option></e-checkbox-group>',
+    role: 'group',
+  },
+  {
+    tag: 'e-radio-group',
+    html: '<e-radio-group id="c"><e-radio value="a" label="A"></e-radio></e-radio-group>',
+    role: 'radiogroup',
+  },
+  {
+    tag: 'e-select',
+    html: '<e-select id="c"><e-option value="a" label="A"></e-option></e-select>',
+    role: 'button',
+  },
+  { tag: 'e-date-picker', html: '<e-date-picker id="c"></e-date-picker>', role: 'button' },
+  { tag: 'e-cascader', html: `<e-cascader id="c" data='${TREE}'></e-cascader>`, role: 'button' },
+  {
+    tag: 'e-tree-select',
+    html: `<e-tree-select id="c" data='${TREE}'></e-tree-select>`,
+    role: 'tree',
+  },
+];
+
+describe('labels, focus and names', () => {
+  afterEach(() => {
+    for (const root of disabledRoots.splice(0)) root.remove();
+  });
+
+  for (const { tag, html, role } of allControls) {
+    it(`${tag}: a <label for> click focuses it, and focus() reaches the inner control`, async () => {
+      const wrap = mountFragment(`<label for="c">Press me</label><div>${html}</div>`);
+      const host = q<HTMLElement & { labels: NodeList }>(wrap, tag);
+      expect([...host.labels]).toEqual([wrap.querySelector('label')]);
+
+      await userEvent.click(q(wrap, 'label'));
+      expect(host.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(host);
+
+      (document.activeElement as HTMLElement).blur();
+      host.focus();
+      expect(host.contains(document.activeElement)).toBe(true);
+    });
+
+    it(`${tag}: takes its name from <label for> and from e-form-item`, async () => {
+      const plain = mountFragment(`<label for="c">Outer name</label>${html}`);
+      await settle();
+      await expect
+        .element(page.elementLocator(q(plain, tag)).getByRole(role, { name: /Outer name/ }))
+        .toBeInTheDocument();
+      plain.remove();
+
+      const item = mountFragment(`<e-form-item label="Row name" hint="Help">${html}</e-form-item>`);
+      await settle();
+      const named = page.elementLocator(q(item, tag)).getByRole(role, { name: /Row name/ });
+      await expect.element(named).toBeInTheDocument();
+      expect(named.element().getAttribute('aria-describedby')).toBe(
+        q(item, '.ink-form-item > .ink-hint').id,
+      );
+    });
+  }
+
+  it('a label click toggles e-checkbox and e-toggle, once', async () => {
+    for (const tag of ['e-checkbox', 'e-toggle']) {
+      const wrap = mountFragment(`<label for="c">Press me</label><${tag} id="c"></${tag}>`);
+      const host = q<HTMLElement & { checked: boolean }>(wrap, tag);
+      const seen: unknown[] = [];
+      host.addEventListener('e-change', (e) => seen.push((e as CustomEvent).detail));
+      await userEvent.click(q(wrap, 'label'));
+      expect(host.checked).toBe(true);
+      expect(seen).toEqual([{ checked: true }]);
+      wrap.remove();
+    }
+  });
+
+  it('a click on the host background beside the box does not toggle it', async () => {
+    const wrap = mountFragment(
+      '<e-checkbox label="A" style="display:block;width:400px"></e-checkbox>',
+    );
+    const host = q<HTMLElement & { checked: boolean }>(wrap, 'e-checkbox');
+    await userEvent.click(host, { position: { x: 390, y: 5 } });
+    expect(host.checked).toBe(false);
+  });
+
+  it('a wrapping label names the control without its own content', async () => {
+    const wrap = mountFragment(
+      '<label>  Your\n note <e-textarea default-value="body"></e-textarea></label>',
+    );
+    await settle();
+    expect(q(wrap, 'textarea').getAttribute('aria-label')).toBe('Your note');
+  });
+
+  it('picks up a label renamed after mount when the control is focused', async () => {
+    const wrap = mountFragment('<label for="c">Old</label><e-input id="c"></e-input>');
+    await settle();
+    q(wrap, 'label').textContent = 'New';
+    await userEvent.click(q(wrap, 'input'));
+    expect(q(wrap, 'input').getAttribute('aria-label')).toBe('New');
+  });
+
+  it('rating, pin and keypad follow an aria-label set after mount', async () => {
+    for (const tag of ['e-rating', 'e-pin-input', 'e-keypad']) {
+      const wrap = mountFragment(`<${tag}></${tag}>`);
+      const host = q(wrap, tag);
+      const group = q(wrap, '[role="radiogroup"], [role="group"]');
+      const fallback = group.getAttribute('aria-label');
+      host.setAttribute('aria-label', 'Later');
+      await settle();
+      expect(group.getAttribute('aria-label')).toBe('Later');
+      host.removeAttribute('aria-label');
+      await settle();
+      expect(group.getAttribute('aria-label')).toBe(fallback);
+      wrap.remove();
+    }
+  });
+
+  it('e-form-item does not rename a control that shows its own label', async () => {
+    const wrap = mountFragment(
+      '<e-form-item label="Terms"><e-checkbox label="I accept"></e-checkbox></e-form-item>',
+    );
+    await settle();
+    await expect
+      .element(page.elementLocator(wrap).getByRole('checkbox', { name: 'I accept', exact: true }))
+      .toBeInTheDocument();
+  });
+
+  it('focus() on e-pin-input lands on the next empty box', () => {
+    const wrap = mountFragment('<e-pin-input value="12"></e-pin-input>');
+    const pin = q<HTMLElement & { focusNext(): void }>(wrap, 'e-pin-input');
+    pin.focus();
+    expect(document.activeElement).toBe(wrap.querySelectorAll('input')[2]);
+    pin.focusNext();
+    expect(document.activeElement).toBe(wrap.querySelectorAll('input')[2]);
+  });
+});
+
+describe('state set before the control renders', () => {
+  type Field = HTMLElement & { value: unknown; checked: boolean };
+  const submit = (el: HTMLElement): FormDataEntryValue | null => {
+    const form = document.createElement('form');
+    el.setAttribute('name', 'x');
+    form.append(el);
+    document.body.append(form);
+    const sent = new FormData(form).get('x');
+    form.remove();
+    return sent;
+  };
+
+  it.each([
+    ['e-input', '12', '12'],
+    ['e-textarea', '12', '12'],
+    ['e-rating', 3, '3'],
+    ['e-pin-input', '12', '12'],
+    ['e-keypad', '12', '12'],
+  ])('%s submits a value assigned before connect, over the attribute', (tag, value, sent) => {
+    const el = document.createElement(tag) as Field;
+    el.value = value;
+    el.setAttribute('value', '1');
+    expect(submit(el)).toBe(sent);
+  });
+
+  it.each(['e-input', 'e-textarea', 'e-pin-input', 'e-keypad'])(
+    '%s treats a nullish value assigned before connect as empty',
+    (tag) => {
+      const el = document.createElement(tag) as Field;
+      el.value = null;
+      el.setAttribute('value', '1');
+      expect(submit(el)).toBe('');
+    },
+  );
+
+  it('applies length and max set after the value', () => {
+    const pin = document.createElement('e-pin-input') as Field;
+    pin.value = '123456';
+    pin.setAttribute('length', '6');
+    expect(submit(pin)).toBe('123456');
+    const rating = document.createElement('e-rating') as Field;
+    rating.value = 8;
+    rating.setAttribute('max', '10');
+    expect(submit(rating)).toBe('8');
+  });
+
+  it.each(['e-checkbox', 'e-toggle'])('%s honours checked and default-checked at mount', (tag) => {
+    const make = (): Field => document.createElement(tag) as Field;
+    const on = make();
+    on.checked = true;
+    expect(on.checked).toBe(true);
+    expect(submit(on)).toBe('on');
+
+    const dflt = make();
+    dflt.setAttribute('default-checked', '');
+    expect(submit(dflt)).toBe('on');
+
+    const off = make();
+    off.setAttribute('default-checked', '');
+    off.checked = false;
+    expect(submit(off)).toBeNull();
+
+    const no = make();
+    no.setAttribute('default-checked', 'false');
+    expect(submit(no)).toBeNull();
+  });
+});
+
+describe('e-toggle state hook', () => {
+  it('marks the state pill with data-on while the switch is on', async () => {
+    const wrap = mountFragment('<e-toggle></e-toggle>');
+    const host = q<HTMLElement & { checked: boolean }>(wrap, 'e-toggle');
+    const pill = q(wrap, '.ink-toggle__state');
+    expect(pill.hasAttribute('data-on')).toBe(false);
+    await userEvent.click(q(wrap, '.ink-toggle'));
+    expect(pill.hasAttribute('data-on')).toBe(true);
+    host.checked = false;
+    expect(pill.hasAttribute('data-on')).toBe(false);
+    wrap.remove();
+    const on = mountFragment('<e-toggle checked></e-toggle>');
+    expect(q(on, '.ink-toggle__state').hasAttribute('data-on')).toBe(true);
+  });
+});
+
+describe('e-button as a native submit button', () => {
+  afterEach(() => {
+    for (const root of disabledRoots.splice(0)) root.remove();
+  });
+
+  const track = (form: HTMLElement): SubmitEvent[] => {
+    const seen: SubmitEvent[] = [];
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      seen.push(e);
+    });
+    return seen;
+  };
+
+  it('submits on Enter in a form with two fields and arrives as the submitter', async () => {
+    const wrap = mountFragment(
+      `<form><e-input name="a"></e-input><e-input name="b"></e-input>
+        <e-button type="submit" name="do" value="save">Go</e-button></form>`,
+    );
+    const form = q<HTMLFormElement>(wrap, 'form');
+    const seen = track(form);
+    await userEvent.click(q(wrap, 'input'));
+    await userEvent.keyboard('x{Enter}');
+    expect(seen).toHaveLength(1);
+    const { submitter } = seen[0]!;
+    expect(submitter).toBe(q(wrap, 'e-button button'));
+    expect(new FormData(form, submitter).get('do')).toBe('save');
+    expect(new FormData(form).has('do')).toBe(false);
+  });
+
+  it('lets preventDefault() on the click cancel the submission', () => {
+    const wrap = mountFragment('<form><e-button type="submit">Go</e-button></form>');
+    const seen = track(q(wrap, 'form'));
+    const button = q(wrap, 'e-button');
+    button.addEventListener('e-click', (e) =>
+      (e as CustomEvent<{ originalEvent: MouseEvent }>).detail.originalEvent.preventDefault(),
+    );
+    q(wrap, 'e-button button').click();
+    expect(seen).toHaveLength(0);
+  });
+
+  it('host.click(), host.focus() and host.disabled reach the inner button', () => {
+    const wrap = mountFragment('<form><e-button type="submit">Go</e-button></form>');
+    const seen = track(q(wrap, 'form'));
+    const button = q<HTMLElement & { disabled: boolean }>(wrap, 'e-button');
+    button.click();
+    expect(seen).toHaveLength(1);
+    button.focus();
+    expect(document.activeElement).toBe(q(wrap, 'button'));
+    button.disabled = true;
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(seen).toHaveLength(1);
+    button.disabled = false;
+    button.click();
+    expect(seen).toHaveLength(2);
+  });
+
+  it('forwards the form* attributes, and drops a script formaction', () => {
+    const wrap = mountFragment(
+      `<form id="far"><input required></form>
+       <e-button type="submit" form="far" formnovalidate formaction="/x" formmethod="post">Go</e-button>`,
+    );
+    const seen = track(q(wrap, 'form'));
+    const button = q(wrap, 'e-button');
+    const inner = q<HTMLButtonElement>(wrap, 'e-button button');
+    expect(inner.getAttribute('formaction')).toBe('/x');
+    expect(inner.formMethod).toBe('post');
+    button.click();
+    expect(seen).toHaveLength(1);
+
+    button.setAttribute('formaction', 'javascript:alert(1)');
+    expect(inner.hasAttribute('formaction')).toBe(false);
+    button.removeAttribute('formnovalidate');
+    button.click();
+    expect(seen).toHaveLength(1);
+  });
+});
+
+describe('e-form: a blocked submission leads to the first failing control', () => {
+  afterEach(() => {
+    for (const root of disabledRoots.splice(0)) root.remove();
+  });
+
+  it('reports once and focuses a composite ahead of a later native field', async () => {
+    const wrap = mountFragment(
+      `<e-form><e-form-item label="Score" required><e-rating name="r"></e-rating></e-form-item>
+        <e-form-item label="Name" required><e-input name="n"></e-input></e-form-item>
+        <e-button type="submit">Go</e-button></e-form>`,
+    );
+    const seen: HTMLElement[][] = [];
+    q(wrap, 'e-form').addEventListener('e-invalid', (e) =>
+      seen.push((e as CustomEvent<{ controls: HTMLElement[] }>).detail.controls),
+    );
+    await userEvent.click(q(wrap, 'e-button button'));
+    await settle();
+    expect(seen.map((controls) => controls.map((c) => c.localName))).toEqual([
+      ['e-rating', 'e-input'],
+    ]);
+    expect(q(wrap, 'e-rating').contains(document.activeElement)).toBe(true);
+    expect(wrap.querySelectorAll('.ink-error')).toHaveLength(2);
+
+    // Rating fires only `e-change`; the error has to go with it all the same.
+    await userEvent.click(q(wrap, '.ink-rating__symbol'));
+    expect(wrap.querySelectorAll('.ink-error')).toHaveLength(1);
+  });
+
+  it('keeps the message while the control is still invalid', async () => {
+    const wrap = mountFragment(
+      `<e-form><e-form-item label="Name"><e-input name="n" required></e-input></e-form-item>
+        <e-button type="submit">Go</e-button></e-form>`,
+    );
+    await userEvent.click(q(wrap, 'e-button button'));
+    await settle();
+    q(wrap, 'e-input').dispatchEvent(new CustomEvent('e-change', { bubbles: true }));
+    expect(wrap.querySelector('.ink-error')).not.toBeNull();
+  });
+
+  it('does not pull focus for a scripted checkValidity() while the user is in the form', async () => {
+    const wrap = mountFragment(
+      `<e-form><e-rating name="r" required></e-rating><e-input name="n"></e-input></e-form>`,
+    );
+    await userEvent.click(q(wrap, 'e-input input'));
+    q<HTMLElement & { checkValidity(): boolean }>(wrap, 'e-rating').checkValidity();
+    await settle();
+    expect(document.activeElement).toBe(q(wrap, 'e-input input'));
   });
 });

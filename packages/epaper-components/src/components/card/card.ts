@@ -1,4 +1,4 @@
-import { define, EpaperElement, syncEyebrowTitle } from '../../core/dom';
+import { adoptContent, define, EpaperElement, syncEyebrowTitle } from '../../core/dom';
 
 /**
  * @summary Container with optional eyebrow, title and action area.
@@ -28,17 +28,23 @@ export class ECard extends EpaperElement {
 
   connectedCallback() {
     if (!this._section) {
-      const action = this.querySelector<HTMLElement>('[slot="action"]');
-      if (action) action.remove();
       const body = document.createElement('div');
       body.className = 'ink-card__body';
-      while (this.firstChild) body.appendChild(this.firstChild);
       const section = document.createElement('section');
       section.className = 'ink-card';
-      this.appendChild(section);
+      section.appendChild(body);
       this._section = section;
       this._body = body;
-      this._action = action;
+      adoptContent(this, () => section, {
+        root: '.ink-card',
+        slots: ['.ink-card__header', '.ink-card__body'],
+        own: (el) => el.matches('.ink-card__header > :first-child'),
+        place: (node) => this._place(node),
+        settle: () => {
+          if (!this._action?.parentNode) this._action = null;
+          this._render();
+        },
+      });
     }
     this._render();
   }
@@ -47,10 +53,16 @@ export class ECard extends EpaperElement {
     if (this._section) this._render();
   }
 
+  /** The first `slot="action"` goes to the header, which `_render` puts it in. */
+  private _place(node: Node): HTMLElement | null {
+    if ((node as Element).slot !== 'action' || this._action?.parentNode) return this._body;
+    this._action = node as HTMLElement;
+    return null;
+  }
+
   private _render(): void {
     const section = this._section!;
     this._syncHeader(section, this.getAttribute('title'), this.getAttribute('eyebrow'));
-    if (this._body && this._body.parentElement !== section) section.appendChild(this._body);
   }
 
   private _syncHeader(section: HTMLElement, title: string | null, eyebrow: string | null): void {

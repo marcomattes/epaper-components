@@ -2,25 +2,32 @@
 
 # `<e-tree-select>`
 
-<p><img alt="e-tree-select screenshot" src="../__tests__/__screenshots__/inputs-treeselect--default.png" width="480" /></p>
+<p><img alt="e-tree-select screenshot" src="../__tests__/__screenshots__/inputs-treeselect-default-chromium-linux.png" width="480" /></p>
 
 Single-select hierarchical tree with expand/collapse controls.
 
 Form-associated: submits the selected node's value.
 
+Since v1.0.1.
+
 > Source: [tree-select.ts](./tree-select.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default | Description                                                                                               |
-| ------------------ | --------- | ------- | --------------------------------------------------------------------------------------------------------- |
-| `value`            | `string`  | —       | Currently selected node value.                                                                            |
-| `data`             | `string`  | `'[]'`  | JSON-encoded array of `{value, label, children?}` nodes. Canonical attribute, shared with `<e-cascader>`. |
-| `options`          | `string`  | `'[]'`  | Alias for `data` for symmetry with `<e-cascader>`. When both are set, `data` wins.                        |
-| `required`         | `boolean` | —       | Requires a selected tree node.                                                                            |
-| `required-message` | `string`  | —       | Message reported when no required node is selected.                                                       |
-| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                   |
-| `default-expanded` | `string`  | —       | Comma-separated list of node values that are expanded on first render.                                    |
+| Attribute          | Type      | Default | Description                                                                                                                                                                                                                                                                     |
+| ------------------ | --------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`            | `string`  | —       | Currently selected node value. The branches leading to it are expanded, so the selection is always on screen.                                                                                                                                                                   |
+| `data`             | `string`  | `'[]'`  | JSON-encoded array of `{value, label, children?}` nodes. Canonical attribute, shared with `<e-cascader>`.                                                                                                                                                                       |
+| `options`          | `string`  | `'[]'`  | Alias for `data` for symmetry with `<e-cascader>`. When both are set, `data` wins.                                                                                                                                                                                              |
+| `disabled`         | `boolean` | —       | Disables interaction: every row leaves the tab flow and no click or key selects, expands or collapses a node. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean` | —       | Requires a selected tree node.                                                                                                                                                                                                                                                  |
+| `required-message` | `string`  | —       | Message reported when no required node is selected.                                                                                                                                                                                                                             |
+| `default-value`    | `string`  | —       | Node value selected initially. Applied at mount when `value` is absent (since v2.1.0), and restored by a form reset.                                                                                                                                                            |
+| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                                                                                                                                                                                         |
+| `default-expanded` | `string`  | —       | Comma-separated list of node values that are expanded on first render.                                                                                                                                                                                                          |
+| `aria-label`       | `string`  | —       | Accessible name, forwarded to the tree. (since v2.1.0)                                                                                                                                                                                                                          |
+| `aria-labelledby`  | `string`  | —       | Ids naming the control, forwarded like `aria-label`. (since v2.1.0)                                                                                                                                                                                                             |
+| `aria-describedby` | `string`  | —       | Ids describing the control, forwarded to the tree. (since v2.1.0)                                                                                                                                                                                                               |
 
 ## Events
 
@@ -35,6 +42,8 @@ _None._
 
 ## Properties
 
-| Property | Type     | Read-only | Description |
-| -------- | -------- | --------- | ----------- |
-| `value`  | `string` | no        |             |
+| Property  | Type         | Read-only | Description                                                                                                                                                                                                        |
+| --------- | ------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `data`    | `TreeNode[]` | no        | Nodes as objects (since v2.1.0). Assign an array of `{value, label, children?}` nodes or a JSON string; it is reflected to the `data` attribute. Mutating the returned array does not re-render — assign it again. |
+| `options` | `TreeNode[]` | no        | Alias of `data`, reflected to the `options` attribute (since v2.1.0). `data` wins when both are set.                                                                                                               |
+| `value`   | `string`     | no        |                                                                                                                                                                                                                    |

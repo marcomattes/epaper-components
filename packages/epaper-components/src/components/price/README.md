@@ -2,26 +2,34 @@
 
 # `<e-price>`
 
-<p><img alt="e-price screenshot" src="../__tests__/__screenshots__/display-price--default.png" width="480" /></p>
+<p><img alt="e-price screenshot" src="../__tests__/__screenshots__/display-price-default-chromium-linux.png" width="480" /></p>
 
 Retail price with split euro/cent typography, strike-through original and base price.
+
+The amount is formatted through `Intl` for the given locale and currency and
+then set in two sizes — the major unit large, the minor unit small — which
+is what makes a price readable across a shelf at 1-bit contrast. The
+currency symbol follows the locale's own position, so `de-DE` renders
+`3,99 €` and `en-US` renders `$3.99` from the same markup.
+
+Since v2.0.0.
 
 > Source: [price.ts](./price.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | — | Current price. |
-| `currency` | `string` | `'EUR'` | ISO 4217 currency code. |
-| `locale` | `string` | — | Formatting locale. Defaults to the document language. |
-| `original` | `number` | — | Previous price, rendered struck through above the current one. |
-| `unit-price` | `number` | — | Base price per `unit`, rendered as a footnote. |
-| `unit` | `string` | — | Base-price unit, e.g. `kg` or `l`. |
-| `fraction-digits` | `number` | — | Overrides the currency's own number of decimals. |
-| `size` | `'xs'\|'sm'\|'md'\|'lg'\|'xl'` | `'md'` | Type scale, from a 1.5" label (`xs`) to a 10" panel (`xl`). |
-| `note` | `string` | — | Small print under the price, e.g. `incl. VAT`. |
-| `original-label` | `string` | `'Was'` | Screen-reader prefix of the struck-through price. |
+| Attribute         | Type                           | Default | Description                                                                                  |
+| ----------------- | ------------------------------ | ------- | -------------------------------------------------------------------------------------------- |
+| `value`           | `number`                       | —       | Current price.                                                                               |
+| `currency`        | `string`                       | `'EUR'` | ISO 4217 currency code.                                                                      |
+| `locale`          | `string`                       | —       | Formatting locale. Defaults to the nearest `lang`, then the document language.               |
+| `original`        | `number`                       | —       | Previous price, rendered struck through above the current one.                               |
+| `unit-price`      | `number`                       | —       | Base price per `unit`, rendered as a footnote.                                               |
+| `unit`            | `string`                       | —       | Base-price unit, e.g. `kg` or `l`.                                                           |
+| `fraction-digits` | `number`                       | —       | Overrides the currency's own number of decimals.                                             |
+| `size`            | `'xs'\|'sm'\|'md'\|'lg'\|'xl'` | `'md'`  | Type scale, from a 1.5" label (`xs`) to a 10" panel (`xl`).                                  |
+| `note`            | `string`                       | —       | Small print under the price, e.g. `incl. VAT`.                                               |
+| `original-label`  | `string`                       | —       | Screen-reader prefix of the struck-through price. Defaults to the string table's `wasPrice`. |
 
 ## Events
 

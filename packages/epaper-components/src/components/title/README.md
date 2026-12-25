@@ -2,19 +2,36 @@
 
 # `<e-title>`
 
-<p><img alt="e-title screenshot" src="../__tests__/__screenshots__/typography-title--alllevels.png" width="480" /></p>
+<p><img alt="e-title screenshot" src="../__tests__/__screenshots__/typography-title-alllevels-chromium-linux.png" width="480" /></p>
 
 Heading element rendered as `<h1>`…`<h6>` based on `level`.
 
 Children are used as the heading text.
 
+Unless switched off, the heading receives a deterministic `id` derived from
+its own text, so a table of contents or a `#fragment` link has something to
+point at without every author hand-writing ids. An `id` on the host element
+always wins: the host is then already the jump target, and the heading is
+left untouched. Duplicate slugs in one document get a `-2`, `-3`, … suffix
+in document order.
+
+The slug is computed from the text present when the heading mounts (and
+again whenever `level`, `auto-id` or `anchor` change); later edits to the
+child nodes do not re-slug it, so a live id never moves out from under an
+existing link.
+
+Since v1.0.1.
+
 > Source: [title.ts](./title.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `level` | `1\|2\|3\|4\|5\|6` | `1` | Heading level. Out-of-range values are clamped to `1`…`6`. |
+| Attribute      | Type               | Default                  | Description                                                                                                    |
+| -------------- | ------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `level`        | `1\|2\|3\|4\|5\|6` | `1`                      | Heading level. Out-of-range values are clamped to `1`…`6`; fractional and non-numeric values fall back to `1`. |
+| `auto-id`      | `boolean`          | `true`                   | Derives the heading `id` from its text. Set `auto-id="false"` to opt out. @since v2.0.0                        |
+| `anchor`       | `boolean`          | —                        | Appends a self-link to the heading's own id. @since v2.0.0                                                     |
+| `anchor-label` | `string`           | `'Link to this section'` | Accessible name of the anchor link. @since v2.0.0                                                              |
 
 ## Events
 

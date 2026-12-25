@@ -2,6 +2,7 @@ import {
   cloneItemBody,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
@@ -63,7 +64,6 @@ export class ETimeline extends EpaperElement {
       const list = document.createElement('ol');
       list.className = `ink-timeline ink-timeline--time-${pos}`;
       this._list = list;
-      this.appendChild(list);
     }
     this._sync();
     observeItems(this, this._sync, {
@@ -102,6 +102,7 @@ export class ETimeline extends EpaperElement {
   private readonly _sync = (): void => {
     const list = this._list;
     if (!list) return;
+    keepOutput(this, list, '.ink-timeline');
     const items = this._items();
 
     // Drop rows whose item is gone before positioning the survivors.

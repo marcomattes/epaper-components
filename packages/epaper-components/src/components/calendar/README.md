@@ -2,25 +2,43 @@
 
 # `<e-calendar>`
 
-<p><img alt="e-calendar screenshot" src="../__tests__/__screenshots__/display-calendar--currentmonth.png" width="480" /></p>
+<p><img alt="e-calendar screenshot" src="../__tests__/__screenshots__/display-calendar-currentmonth-chromium-linux.png" width="480" /></p>
 
 Month-grid calendar with selectable day cells and inline event chips.
+
+The grid is always six weeks of seven days; `week-start` only rotates which
+weekday sits in the first column, which is the difference between a US and
+a European wall calendar. Weekday and month names come from `Intl` for the
+resolved locale.
+
+Since v1.0.1.
 
 > Source: [calendar.ts](./calendar.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | — | Currently selected day in `YYYY-MM-DD` format. |
-| `events` | `string` | `'[]'` | JSON-encoded array of `{date, title}` event objects. |
+| Attribute    | Type     | Default               | Description                                                                                                                             |
+| ------------ | -------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`      | `string` | —                     | Currently selected day in `YYYY-MM-DD` format. Writing it moves the visible month to that day.                                          |
+| `events`     | `string` | `'[]'`                | JSON-encoded array of `{date, title}` event objects.                                                                                    |
+| `week-start` | `number` | `0`                   | First column's weekday: 0 = Sunday, 1 = Monday. (since v2.0.0)                                                                          |
+| `eyebrow`    | `string` | `'CALENDAR · {year}'` | Template above the month name. `{month}` inserts the short localized month, `{year}` the year. The default is localized. (since v2.0.0) |
+| `locale`     | `string` | —                     | BCP-47 tag for the weekday, month and day-cell names. Falls back to the nearest `lang`, then the document language. (since v2.0.0)      |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-change` | `CustomEvent<{value: string}>` | Fired when the user picks a day. `value` is `YYYY-MM-DD`. |
+| Event            | Detail                                          | Description                                                                                                                                                  |
+| ---------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `e-error`        | `CustomEvent<{error: Error, source: 'events'}>` | Fired when the `events` attribute fails to parse. The event list falls back to `[]`. @since v2.0.0                                                           |
+| `e-month-change` | `CustomEvent<{year: number, month: number}>`    | Fired after the visible month moved, by the header buttons or by arrow keys crossing a boundary. `month` is zero-based, like `Date#getMonth`. (since v2.0.0) |
+| `e-change`       | `CustomEvent<{value: string}>`                  | Fired when the user picks a day. `value` is `YYYY-MM-DD`.                                                                                                    |
 
 ## Slots
 
 _None._
+
+## Properties
+
+| Property | Type              | Read-only | Description                                                                                                                                                                                                |
+| -------- | ----------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `events` | `CalendarEvent[]` | no        | Events as objects (since v2.1.0). Assign an array of `{date, title}` events or a JSON string; it is reflected to the `events` attribute. Mutating the returned array does not re-render — assign it again. |

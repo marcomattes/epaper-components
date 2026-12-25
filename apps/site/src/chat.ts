@@ -6,9 +6,10 @@
 // beyond the transcript itself. The only untrusted input is the visitor's
 // typed question, and it goes through esc() before it touches the DOM.
 //
-// This module is imported by the browser bundle *and* by vite.site.config.ts
+// This module is imported by the browser bundle *and* by vite.config.ts
 // in Node, so it must stay free of browser-only APIs at module scope.
 import { esc } from '../../../packages/epaper-components/src/core/dom';
+import { BUNDLE_SIZE } from './data';
 
 export type ChatRole = 'user' | 'assistant';
 
@@ -88,7 +89,7 @@ export const CHAT_REPLIES: ChatReply[] = [
     html: `<p class="site-chat__p">A complete page needs one import and plain HTML —
         no framework, no build plugin:</p>
       <pre class="site-code">${esc(CODE_SAMPLE)}</pre>
-      <div class="site-chat__tags"><e-tag>vanilla</e-tag><e-tag>no Shadow DOM</e-tag><e-tag>58 KB brotli</e-tag></div>`,
+      <div class="site-chat__tags"><e-tag>vanilla</e-tag><e-tag>no Shadow DOM</e-tag><e-tag>${BUNDLE_SIZE} brotli</e-tag></div>`,
   },
 ];
 

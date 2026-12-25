@@ -2,18 +2,36 @@
 
 # `<e-steps>`
 
-<p><img alt="e-steps screenshot" src="../__tests__/__screenshots__/navigation-steps--completed.png" width="480" /></p>
+<p><img alt="e-steps screenshot" src="../__tests__/__screenshots__/navigation-steps-completed-chromium-linux.png" width="480" /></p>
 
 Numbered or check-marked step list rendered from `<e-step>` children.
+
+Reads its entries from child `<e-step>` elements and keeps them live: the
+authored items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the rendered `<ol>` whenever one is added,
+removed, reordered, or has its `title`, `description` or `status` changed.
+Rows keep their DOM identity by position — `current` is itself a position,
+so a step's row is "whichever item is at this index" rather than a fixed
+identity, the same convention `e-segmented` uses for its buttons.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is first wired. `components.css` carries the
+`e-step { display: none; }` rule that states it; the inline style is what
+holds even where that stylesheet is not loaded.
+
+The active step carries `aria-current="step"`, so assistive technology can
+report where in the sequence the reader is without inferring it from styling.
+
+Since v1.0.1.
 
 > Source: [steps.ts](./steps.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `current` | `number` | `0` | Index of the active step (0-based). Reactive. |
-| `orientation` | `'horizontal'\|'vertical'` | `'horizontal'` | Layout direction. Reactive. |
+| Attribute     | Type                       | Default        | Description                                   |
+| ------------- | -------------------------- | -------------- | --------------------------------------------- |
+| `current`     | `number`                   | `0`            | Index of the active step (0-based). Reactive. |
+| `orientation` | `'horizontal'\|'vertical'` | `'horizontal'` | Layout direction. Reactive.                   |
 
 ## Events
 
@@ -21,4 +39,24 @@ _None._
 
 ## Slots
 
-_None._
+| Slot        | Description                           |
+| ----------- | ------------------------------------- |
+| _(default)_ | Default slot for `<e-step>` children. |
+
+## `<e-step>`
+
+Single step entry inside an `<e-steps>`.
+
+Acts as a data carrier; the parent renders the actual list item and hides
+this element. Changing its attributes after mount updates the rendered
+step — including moving `status` on or off it.
+
+Since v2.0.0.
+
+### Attributes
+
+| Attribute     | Type                 | Default | Description                                                                                                                                                                                                                |
+| ------------- | -------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`       | `string`             | —       | Step title.                                                                                                                                                                                                                |
+| `description` | `string`             | —       | Optional secondary line below the title.                                                                                                                                                                                   |
+| `status`      | `'error'\|'warning'` | —       | Marks the step's outcome. Renders the matching glyph in the bubble instead of the ordinal or check mark, sets `data-status` on the item, and replaces the vertical status label. Unknown values are ignored. @since v2.0.0 |

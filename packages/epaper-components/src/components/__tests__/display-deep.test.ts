@@ -725,7 +725,7 @@ describe('e-progress', () => {
     expect(el.getAttribute('aria-valuemin')).toBe('0');
     expect(el.getAttribute('aria-valuemax')).toBe('100');
     expect(el.getAttribute('aria-valuenow')).toBe('42');
-    expect(el.hasAttribute('aria-label')).toBe(false);
+    expect(el.getAttribute('aria-label')).toBe('Progress');
     const wrap = el.querySelector<HTMLElement>('.ink-progress')!;
     expect(wrap.className).toBe('ink-progress ink-progress--linear');
     expect(
@@ -795,7 +795,7 @@ describe('e-progress', () => {
 
     el.removeAttribute('label');
     expect(wrap.querySelector('.ink-progress__label')).toBeNull();
-    expect(el.hasAttribute('aria-label')).toBe(false);
+    expect(el.getAttribute('aria-label')).toBe('Progress');
   });
 
   it('hide-label follows the boolean-attribute convention (v2.0.0)', () => {
@@ -2423,7 +2423,12 @@ describe('e-calendar · localization and month events', () => {
     el.setAttribute('eyebrow', '{month} {year}');
     expect(eyebrow.textContent).toBe(`${shortMonth(2026, 3, 'de')} 2026`);
 
+    // Without a template the default comes from the string table, in the
+    // calendar's own locale.
     el.removeAttribute('eyebrow');
+    expect(eyebrow.textContent).toBe('KALENDER · 2026');
+
+    el.removeAttribute('locale');
     expect(eyebrow.textContent).toBe('CALENDAR · 2026');
   });
 

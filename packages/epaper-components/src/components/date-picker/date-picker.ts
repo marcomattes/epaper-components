@@ -9,8 +9,9 @@ import {
   randId,
   runCleanups,
 } from '../../core/dom';
+import { describeRequired, requiredNote } from '../../core/required-note';
 import { iconSvg } from '../../core/icons';
-import { parseYMD, ymd } from '../../core/date';
+import { daysInMonth, makeDate, parseYMD, ymd } from '../../core/date';
 import { formatDate, monthLabel, weekdayLabels } from '../../core/format';
 import { t } from '../../core/i18n';
 import { BaseFormControl } from '../../core/base-form-control';
@@ -24,7 +25,13 @@ const CELL_COUNT = 42;
  *
  * Form-associated: participates in `<form>` submission and FormData.
  *
+ * In the open grid the arrow keys move by day and week, `Home`/`End` to the
+ * ends of the week, `PageUp`/`PageDown` by month and with `Shift` by year. A
+ * day the target month does not have is clamped to its last one.
+ *
  * @attr {string} [value] - Selected day in `YYYY-MM-DD` format.
+ * @attr {string} [default-value] - Day selected initially, in `YYYY-MM-DD` format. Applied at mount when `value` is absent
+ *   (since v2.1.0), and restored by a form reset.
  * @attr {string} [placeholder='YYYY-MM-DD'] - Trigger placeholder when no value is set.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
  * @attr {boolean} [disabled] - Disables interaction: the trigger leaves the tab flow, the calendar
@@ -36,6 +43,9 @@ const CELL_COUNT = 42;
  * @attr {string} [locale] - BCP-47 tag for the weekday, month and day-cell names. Falls back to the
  *   nearest `lang`, then the document language. @since v2.0.0
  * @attr {number} [week-start=0] - First column's weekday: 0 = Sunday, 1 = Monday. @since v2.0.0
+ * @attr {string} [aria-label] - Accessible name, forwarded to the trigger. (since v2.1.0)
+ * @attr {string} [aria-labelledby] - Ids naming the control, forwarded like `aria-label`. (since v2.1.0)
+ * @attr {string} [aria-describedby] - Ids describing the control, forwarded to the trigger. (since v2.1.0)
  *
  * @fires {CustomEvent<{value: string}>} e-change - Fired when a day is picked. `value` is `YYYY-MM-DD`.
  *
@@ -61,6 +71,8 @@ export class EDatePicker extends BaseFormControl {
   private _trigger: HTMLButtonElement | null = null;
   private _placeholderSpan: HTMLSpanElement | null = null;
   private _pop: HTMLElement | null = null;
+  private _note: HTMLElement | null = null;
+  private readonly _navBtns: HTMLButtonElement[] = [];
   private _navTitle: HTMLElement | null = null;
   private _cells: HTMLButtonElement[] = [];
   private _dowCells: HTMLElement[] = [];
@@ -68,6 +80,8 @@ export class EDatePicker extends BaseFormControl {
 
   connectedCallback() {
     if (!this._wired) {
+      const dflt = this.getAttribute('default-value');
+      if (dflt !== null && !this.hasAttribute('value')) this.setAttribute('value', dflt);
       this._wired = true;
       this._placeholderHtml = this.getAttribute('placeholder') || 'YYYY-MM-DD';
       const rawValue = this.getAttribute('value') || '';
@@ -80,8 +94,10 @@ export class EDatePicker extends BaseFormControl {
       this._view = { y: initial.getFullYear(), m: initial.getMonth() };
 
       this._build();
+      this._syncLabels();
       this._patchGrid();
       this._syncValidity();
+      this.syncHostAria();
     }
 
     this.addEventListener('click', this._onClick);
@@ -94,17 +110,18 @@ export class EDatePicker extends BaseFormControl {
     });
     this.addEventListener('focusout', this._onFocusOut);
     addCleanup(this, () => this.removeEventListener('focusout', this._onFocusOut));
-    onGlobal(this, document, 'keydown', (e) => {
-      if (
-        e.key === 'Escape' &&
-        this._pop &&
-        !this._pop.hidden &&
-        this.contains(document.activeElement)
-      ) {
-        this._setOpen(false);
-        this._trigger?.focus();
-      }
-    });
+    const onEscape = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || this._pop?.hidden !== false) return;
+      if (!this.contains(document.activeElement)) return;
+      // Claim the key, in the capture phase so an overlay around this one does
+      // not see it either: one Escape used to close both the calendar and the
+      // `<e-dialog>` it sits in.
+      e.preventDefault();
+      e.stopPropagation();
+      this._setOpen(false);
+      this._trigger?.focus();
+    };
+    onGlobal(this, document, 'keydown', onEscape, { capture: true });
 
     this._applyDisabled();
   }
@@ -151,18 +168,7 @@ export class EDatePicker extends BaseFormControl {
     /* Month step */
     const stepBtn = target.closest<HTMLElement>('[data-step]');
     if (stepBtn) {
-      const dl = Number(stepBtn.dataset['step']);
-      let m = this._view.m + dl;
-      let y = this._view.y;
-      if (m < 0) {
-        m = 11;
-        y -= 1;
-      }
-      if (m > 11) {
-        m = 0;
-        y += 1;
-      }
-      this._view = { y, m };
+      this._stepMonth(Number(stepBtn.dataset['step']));
       this._patchGrid();
       return;
     }
@@ -171,7 +177,7 @@ export class EDatePicker extends BaseFormControl {
     const cell = target.closest<HTMLButtonElement>('.ink-datepicker__cell');
     if (cell && !cell.disabled) {
       const d = Number(cell.dataset['day']);
-      const value = ymd(new Date(this._view.y, this._view.m, d));
+      const value = ymd(makeDate(this._view.y, this._view.m, d));
       this.setAttribute('value', value);
       this.dispatchEvent(new CustomEvent('e-change', { detail: { value }, bubbles: true }));
       this._setOpen(false);
@@ -228,11 +234,11 @@ export class EDatePicker extends BaseFormControl {
         break;
       case 'PageUp':
         ke.preventDefault();
-        this._pageMonth(-1);
+        this._pageMonth(cell, ke.shiftKey ? -12 : -1);
         break;
       case 'PageDown':
         ke.preventDefault();
-        this._pageMonth(1);
+        this._pageMonth(cell, ke.shiftKey ? 12 : 1);
         break;
       case 'Home':
         ke.preventDefault();
@@ -253,49 +259,47 @@ export class EDatePicker extends BaseFormControl {
   /** Move grid focus `delta` days from `cell`, paging the month view if needed. */
   private _moveFocusBy(cell: HTMLButtonElement, delta: number): void {
     const dayNum = Number(cell.dataset['day']);
-    const target = new Date(this._view.y, this._view.m, dayNum + delta);
+    const target = makeDate(this._view.y, this._view.m, dayNum + delta);
     this._view = { y: target.getFullYear(), m: target.getMonth() };
     this._patchGrid();
-    const newCell = this._cells.find(
-      (b) => Number(b.dataset['day']) === target.getDate() && !b.disabled,
-    );
-    newCell?.focus();
+    this._focusCell(this._cellForDay(target.getDate()));
   }
 
-  /** Step the view by `delta` months (PageUp/PageDown) and refocus. */
-  private _pageMonth(delta: number): void {
-    let m = this._view.m + delta;
-    let y = this._view.y;
-    if (m < 0) {
-      m = 11;
-      y -= 1;
-    }
-    if (m > 11) {
-      m = 0;
-      y += 1;
-    }
-    this._view = { y, m };
+  /** Shift the view by `delta` months. Callers follow up with `_patchGrid`. */
+  private _stepMonth(delta: number): void {
+    const first = makeDate(this._view.y, this._view.m + delta, 1);
+    this._view = { y: first.getFullYear(), m: first.getMonth() };
+  }
+
+  /**
+   * Page the view by `delta` months, keeping the day of month. 31 January plus
+   * one month is the last day of February, not the start of it.
+   */
+  private _pageMonth(cell: HTMLButtonElement, delta: number): void {
+    const day = Number(cell.dataset['day']);
+    this._stepMonth(delta);
     this._patchGrid();
-    this._focusInitialCell();
+    this._focusCell(this._cellForDay(Math.min(day, daysInMonth(this._view.y, this._view.m))));
+  }
+
+  private _cellForDay(day: number): HTMLButtonElement | undefined {
+    return this._cells.find((b) => Number(b.dataset['day']) === day);
+  }
+
+  /** Focus `target` and make it the grid's single tab stop. */
+  private _focusCell(target: HTMLButtonElement | undefined): void {
+    this._setTabStop(target);
+    target?.focus();
+  }
+
+  private _setTabStop(target: HTMLButtonElement | undefined): void {
+    for (const cell of this._cells) patchAttr(cell, 'tabindex', cell === target ? '0' : '-1');
   }
 
   private _focusInitialCell(): void {
-    const sel = parseYMD(this._value);
-    let target: HTMLButtonElement | undefined;
-    if (sel?.getFullYear() === this._view.y && sel.getMonth() === this._view.m) {
-      target = this._cells.find((b) => Number(b.dataset['day']) === sel.getDate() && !b.disabled);
-    }
-    if (!target) {
-      const today = new Date();
-      if (today.getFullYear() === this._view.y && today.getMonth() === this._view.m) {
-        target = this._cells.find(
-          (b) => Number(b.dataset['day']) === today.getDate() && !b.disabled,
-        );
-      }
-    }
-    target ??= this._cells.find((b) => !b.disabled);
-    for (const cell of this._cells) cell.tabIndex = cell === target ? 0 : -1;
-    target?.focus();
+    // The grid keeps its tab stop on the selected day, else today, else the
+    // first of the month — unless the user has since moved it.
+    this._cells.find((cell) => cell.tabIndex === 0)?.focus();
   }
 
   /**
@@ -351,9 +355,11 @@ export class EDatePicker extends BaseFormControl {
     phSpan.textContent = this._placeholderHtml;
     this._placeholderSpan = phSpan;
     trigger.appendChild(triggerSpan);
-    const icon = this._svgEl(iconSvg('doc', 18));
+    const icon = this._svgEl(iconSvg('calendar', 18));
     if (icon) trigger.appendChild(icon);
     root.appendChild(trigger);
+    this._note = requiredNote(randId('ink-datepicker-required'));
+    root.appendChild(this._note);
     this._patchTrigger();
 
     /* Pop */
@@ -362,7 +368,10 @@ export class EDatePicker extends BaseFormControl {
     pop.hidden = true;
     pop.id = randId('ink-datepicker-dialog');
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Choose date');
+    // Catches presses on the month title, the weekday row and padding cells.
+    // None of those takes focus, so without a focusable ancestor inside the
+    // component the press blurred the grid and closed the popup.
+    pop.tabIndex = -1;
     trigger.setAttribute('aria-controls', pop.id);
     this._pop = pop;
 
@@ -373,7 +382,6 @@ export class EDatePicker extends BaseFormControl {
     prevBtn.type = 'button';
     prevBtn.className = 'ink-icon-btn';
     prevBtn.dataset['step'] = '-1';
-    prevBtn.setAttribute('aria-label', t(this, 'previousMonth'));
     const prevIcon = this._svgEl(iconSvg('chevL', 16));
     if (prevIcon) prevBtn.appendChild(prevIcon);
     nav.appendChild(prevBtn);
@@ -387,10 +395,10 @@ export class EDatePicker extends BaseFormControl {
     nextBtn.type = 'button';
     nextBtn.className = 'ink-icon-btn';
     nextBtn.dataset['step'] = '1';
-    nextBtn.setAttribute('aria-label', t(this, 'nextMonth'));
     const nextIcon = this._svgEl(iconSvg('chevR', 16));
     if (nextIcon) nextBtn.appendChild(nextIcon);
     nav.appendChild(nextBtn);
+    this._navBtns.push(prevBtn, nextBtn);
     pop.appendChild(nav);
 
     /* Grid */
@@ -454,6 +462,13 @@ export class EDatePicker extends BaseFormControl {
     return Math.max(0, Math.min(6, intAttr(this, 'week-start', 0)));
   }
 
+  /** Labels that follow the locale rather than the visible month. */
+  private _syncLabels(): void {
+    patchAttr(this._pop!, 'aria-label', t(this, 'chooseDate'));
+    patchAttr(this._navBtns[0]!, 'aria-label', t(this, 'previousMonth'));
+    patchAttr(this._navBtns[1]!, 'aria-label', t(this, 'nextMonth'));
+  }
+
   private _patchGrid(): void {
     const { y, m } = this._view;
     const weekStart = this._weekStart();
@@ -466,26 +481,26 @@ export class EDatePicker extends BaseFormControl {
     if (this._navTitle) patchText(this._navTitle, `${monthLabel(this, m, y, 'long')} ${y}`);
 
     /* Compute cells */
-    const firstDow = (new Date(y, m, 1).getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK;
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const firstDow = (makeDate(y, m, 1).getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK;
+    const lastDay = daysInMonth(y, m);
     const sel = parseYMD(this._value);
     const today = new Date();
 
     for (let i = 0; i < CELL_COUNT; i++) {
       const btn = this._cells[i];
       const dayNum = i - firstDow + 1;
-      if (dayNum < 1 || dayNum > daysInMonth) {
+      if (dayNum < 1 || dayNum > lastDay) {
         /* Empty cell */
         patchText(btn, '');
         patchBoolAttr(btn, 'disabled', true);
-        delete btn.dataset['day'];
+        patchAttr(btn, 'data-day', null);
         patchAttr(btn, 'aria-selected', null);
         patchAttr(btn, 'aria-label', null);
         patchAttr(btn, 'data-today', null);
       } else {
         patchText(btn, String(dayNum));
         patchBoolAttr(btn, 'disabled', false);
-        btn.dataset['day'] = String(dayNum);
+        patchAttr(btn, 'data-day', String(dayNum));
         const isSel = sel?.getFullYear() === y && sel.getMonth() === m && sel.getDate() === dayNum;
         patchAttr(btn, 'aria-selected', String(!!isSel));
         const isToday =
@@ -494,14 +509,13 @@ export class EDatePicker extends BaseFormControl {
         // `{}` rather than the helper's `dateStyle: 'medium'` default: this is
         // the numeric form `toLocaleDateString()` produced before, and it is
         // what the shipped suites pin.
-        patchAttr(btn, 'aria-label', formatDate(this, new Date(y, m, dayNum), {}));
+        patchAttr(btn, 'aria-label', formatDate(this, makeDate(y, m, dayNum), {}));
       }
     }
 
     const selectedCell = this._cells.find((cell) => cell.getAttribute('aria-selected') === 'true');
     const todayCell = this._cells.find((cell) => cell.dataset['today'] === 'true');
-    const tabStop = selectedCell ?? todayCell ?? this._cells.find((cell) => !cell.disabled);
-    for (const cell of this._cells) cell.tabIndex = cell === tabStop ? 0 : -1;
+    this._setTabStop(selectedCell ?? todayCell ?? this._cells.find((cell) => !cell.disabled));
   }
 
   protected serialize(v: string): string {
@@ -523,6 +537,15 @@ export class EDatePicker extends BaseFormControl {
       this._applyDisabled();
     } else if (name === 'required' || name === 'required-message') {
       this._syncValidity();
+      this.syncHostAria();
+    } else if (name === 'locale') {
+      this._syncLabels();
+      this._patchGrid();
+      // The required message and the spoken "required" are localized too.
+      this._syncValidity();
+      this.syncHostAria();
+    } else if (name === 'week-start') {
+      this._patchGrid();
     }
   }
 
@@ -544,8 +567,13 @@ export class EDatePicker extends BaseFormControl {
     this._syncValidity();
   }
 
+  /** Speak `required` on the trigger, next to the host's own description. */
+  protected override syncHostAria(): void {
+    if (!this._trigger || !this._note) return;
+    describeRequired(this, this._trigger, this._note, () => super.syncHostAria());
+  }
+
   private _syncValidity(): void {
-    this._trigger?.setAttribute('aria-required', String(this.hasAttribute('required')));
     this.applyRequiredValidity(!!this._value, this._trigger ?? undefined, t(this, 'requiredDate'));
   }
 }

@@ -2,19 +2,27 @@
 
 # `<e-badge>`
 
-<p><img alt="e-badge screenshot" src="../__tests__/__screenshots__/primitives-badge--allvariants.png" width="480" /></p>
+<p><img alt="e-badge screenshot" src="../__tests__/__screenshots__/primitives-badge-allvariants-chromium-linux.png" width="480" /></p>
 
-Inline label badge with an optional inverted color treatment.
+Inline label badge with variant and size treatments.
 
 Children are used as the badge text.
+
+`variant` and `size` are rendered as `data-*` attributes rather than class
+modifiers so they compose freely with the pre-existing
+`ink-badge--inverted` class, which stays exactly as it was.
+
+Since v1.0.1.
 
 > Source: [badge.ts](./badge.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `inverted` | `boolean` | — | Renders the badge with inverted foreground/background. |
+| Attribute  | Type                           | Default     | Description                                                      |
+| ---------- | ------------------------------ | ----------- | ---------------------------------------------------------------- |
+| `inverted` | `boolean`                      | —           | Renders the badge with inverted foreground/background.           |
+| `variant`  | `'outline'\|'solid'\|'dashed'` | `'outline'` | Border and fill treatment.                                       |
+| `size`     | `'sm'\|'md'\|'lg'`             | `'md'`      | Type scale. `lg` is sized for a discount stamp on a shelf label. |
 
 ## Events
 

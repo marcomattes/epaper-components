@@ -2,27 +2,76 @@
 
 # `<e-tabs>`
 
-<p><img alt="e-tabs screenshot" src="../__tests__/__screenshots__/navigation-tabs--default.png" width="480" /></p>
+<p><img alt="e-tabs screenshot" src="../__tests__/__screenshots__/navigation-tabs-default-chromium-linux.png" width="480" /></p>
 
 Tab strip with persistent panels rendered from `<e-tab>` children.
 
-All panels are built once at connect time and toggled with `hidden` on
-tab switch — nested Custom Elements (form controls etc.) keep their state.
+Reads its entries from child `<e-tab>` elements and keeps the strip live:
+the authored items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the tab buttons whenever one is added, removed,
+reordered, relabelled, re-iconed or re-counted. Rows are keyed by the
+`<e-tab>` element itself, so editing one in place keeps its button and
+panel identity — including which tab is active, tracked by key.
+
+A tab's default-slot _content_ is moved into its panel, never cloned or
+re-derived. That is what lets a nested Custom Element (a form control, say)
+keep its live state indefinitely: the panel node holding it is never rebuilt.
+Content that reaches an `<e-tab>` after its panel exists — streamed HTML, a
+later append — is moved to the end of that panel, beside what is already
+there; to replace or remove panel content, address the nodes themselves. All
+panels are built once per tab and toggled with `hidden` on tab switch.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is first wired. `components.css` carries the
+`e-tab { display: none; }` rule that states it; the inline style is what
+holds even where that stylesheet is not loaded.
+
+Since v1.0.1.
 
 > Source: [tabs.ts](./tabs.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `default-value` | `string` | — | Key of the tab active on first render. Defaults to the first tab. |
+| Attribute       | Type     | Default | Description                                                                                                                                                                                                                                                                                                   |
+| --------------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`         | `string` | —       | Key of the active tab. Reactive: setting it after mount switches tabs without emitting `e-change`, which is what a wizard or a multi-section form host needs. Wins over `default-value` at mount. A key matching no tab is ignored. Not reflected — read the `value` property for the live key. @since v2.0.0 |
+| `default-value` | `string` | —       | Key of the tab active on first render. Defaults to the first tab when absent, empty or matching no tab.                                                                                                                                                                                                       |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-change` | `CustomEvent<{value: string}>` | Fired when the user activates a different tab. `value` is the activated tab's `key`. |
+| Event      | Detail                         | Description                                                                                                                                                                          |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `e-change` | `CustomEvent<{value: string}>` | Fired when the user activates a different tab. `value` is the activated tab's `key` (or its `value` alias). Programmatic switches via the `value` attribute or property stay silent. |
 
 ## Slots
 
-_None._
+| Slot        | Description                          |
+| ----------- | ------------------------------------ |
+| _(default)_ | Default slot for `<e-tab>` children. |
+
+## Properties
+
+| Property | Type     | Read-only | Description                                                                 |
+| -------- | -------- | --------- | --------------------------------------------------------------------------- |
+| `value`  | `string` | no        | Key of the active tab. Assigning switches tabs without emitting `e-change`. |
+
+## `<e-tab>`
+
+Single tab entry inside an `<e-tabs>`. Children are used as the panel content.
+
+Acts as a data carrier; the parent renders the actual tab button and panel
+and hides this element. Changing `key`, `label`, `icon` or `count` after
+mount updates the rendered tab. The default-slot content is moved into the
+panel, including nodes appended later — see the parent's class documentation.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description                                                                                                                                 |
+| --------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`     | `string` | —       | Identifier emitted by the parent's `e-change` event.                                                                                        |
+| `value`   | `string` | —       | Alias for `key`, for frameworks that reserve that name: React never forwards `key` to the DOM. `key` wins when both are set. (since v2.1.0) |
+| `label`   | `string` | —       | Visible tab label.                                                                                                                          |
+| `icon`    | `string` | —       | Icon name displayed before the label.                                                                                                       |
+| `count`   | `string` | —       | Trailing badge value (rendered as an `<e-badge>`).                                                                                          |

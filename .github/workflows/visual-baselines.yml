@@ -34,6 +34,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container:
       # Must stay identical to ci.yml — that is the entire point of this job.
       image: mcr.microsoft.com/playwright:v1.62.1-noble

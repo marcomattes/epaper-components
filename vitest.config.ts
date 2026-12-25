@@ -138,8 +138,9 @@ export default defineConfig({
       // coverage it did produce instead of leaving Sonar with a stale number.
       reportOnFailure: true,
       // A regression floor, not a target. These sit just below what the suite
-      // actually measures (99.86 / 100 / 98.83 / 93.70), so they catch a drop
-      // without failing on noise. Raise them as the real numbers rise.
+      // measures. At v2.0.0 that was 99.64 / 100 / 98.03 / 92.52, so the margin
+      // is well under one point and a few untested lines turn CI red. Raise the
+      // floor when the real numbers rise.
       //
       // The ratchet is Sonar's quality gate on *new* code, which demands a high
       // bar of every line a pull request touches without holding the whole

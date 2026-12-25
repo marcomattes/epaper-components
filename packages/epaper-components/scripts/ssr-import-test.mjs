@@ -52,8 +52,16 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 
 // Every JS entry point in the exports map, barrel first.
 const entries = Object.entries(pkg.exports)
-  .map(([subpath, entry]) => [subpath, typeof entry === 'string' ? entry : entry.import])
+  .map(([subpath, entry]) => [
+    subpath,
+    typeof entry === 'string' ? entry : (entry.import ?? entry.default),
+  ])
   .filter(([, target]) => typeof target === 'string' && target.endsWith('.js'));
+
+if (entries.length === 0) {
+  console.error('No JS entry points found in the exports map.');
+  process.exit(1);
+}
 
 const failures = [];
 for (const [subpath, target] of entries) {

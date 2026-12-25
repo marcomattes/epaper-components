@@ -7,6 +7,112 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+Fixes from a full review of 2.0.0. No tag, attribute or event was removed.
+The changes a page can notice are listed under "Changed".
+
+### Fixed
+
+- `<e-select>`: an option can be picked with mouse or touch again. Since 2.0.0
+  a click closed the menu before it registered; only the keyboard worked.
+- `<e-cascader>`: the closed menu is no longer painted over the content below.
+- `<e-button type="submit|reset">` is a native submit/reset button: Enter in a
+  field submits, `event.submitter` is set, the button's `name`/`value` are
+  submitted, `formnovalidate` and the other `form*` attributes apply, and
+  `preventDefault()` on the click cancels the submit. `host.click()` works.
+- Children that reach a component after it rendered are moved into it:
+  content parsed after an early upgrade (async script, streamed HTML), a
+  replaced text child (`button.textContent = …`, a framework label update)
+  and nodes appended later. Before, they stayed outside the rendered control
+  or replaced it.
+- A cloned or re-parsed element (`cloneNode(true)`, `outerHTML`, pre-rendered
+  markup) renders once; it used to wrap its predecessor's output again. The
+  same fixes components nested in `<e-desc-item>`, `<e-timeline-item>` and
+  `<e-collapse-panel>`, which rendered as a button inside a button.
+- `<e-text as>` only accepts text-level elements. `as="script"` executed its
+  content; `iframe`, `style` and `object` were accepted too.
+- `<e-link>`, `<e-anchor-item>`, `<e-breadcrumb-item>` drop `javascript:`,
+  `vbscript:` and `data:` targets.
+- Escape inside an open select, date picker, cascader or dropdown no longer
+  closes the surrounding `<e-dialog>`.
+- Form controls work with `<label for>`: a click focuses or toggles the
+  control, and the label text names the inner control. `focus()` reaches the
+  inner control. `<e-form-item>` names every control and its hint and error
+  text are announced.
+- `value` set before the element is connected (or before it is defined) is
+  kept on `<e-input>`, `<e-textarea>`, `<e-slider>`, `<e-rating>`,
+  `<e-pin-input>`, `<e-keypad>` and `<e-signature>`. `value` set before
+  `<e-tabs>`, `<e-segmented>` or `<e-collapse>` is defined is applied.
+- `<e-form>`: errors clear when a control fires `e-change`; a blocked submit
+  focuses the first failing control, composites included.
+- `default-value` / `default-checked` apply at first render, not only on
+  reset. `<e-radio default-checked>` is implemented.
+- `<e-tabs>` and `<e-collapse>` nested in themselves no longer merge; slotted
+  content is only taken from direct children, so an outer card, alert, dialog
+  or popover no longer claims an inner component's slot.
+- `<e-dialog>`: `close(); show()` in one task stays open; an `open` attribute
+  dropped while detached is honoured on re-insert; a nested dialog's close
+  button does not close the outer one.
+- `<e-table>`: with `row-key` the selection follows the records when `data`
+  is reordered; malformed JSON fires `e-error`; a column title change patches
+  the header in place.
+- `<e-date-picker>`: clicks on the popup title keep it open, `locale` and
+  `week-start` apply after mount, years below 100 are kept, PageUp/PageDown
+  keep the day. `<e-calendar>` follows a programmatic `value`.
+- `<e-checkbox-group>`: option values may contain commas; `name` changes
+  apply. `<e-radio-group>` submits no entry while nothing is chosen.
+- `<e-input-number>`: `required="false"` is off; no `e-change` when a step at
+  the limit changes nothing; only the primary mouse button auto-steps.
+- `<e-upload>`: dropped files respect `accept`; a refused file shows a message
+  and no longer blocks the form. `<e-signature>`: a late image load cannot
+  repaint a cleared pad.
+- Items appended while the host was detached render on re-insert in
+  collapse, dropdown, float-button-group, menu and list.
+- A malformed `lang` (`de_DE`) no longer throws from `<e-change-marker>` and
+  `<e-statistic>`; it is read as `de-DE`.
+- English literals moved to the string table: select and cascader placeholder,
+  date-picker and time-picker labels, calendar eyebrow, alert "Dismiss", tag
+  and upload "Remove", empty, image, meter, QR code, progress.
+- Type declarations resolve under `moduleResolution: node16 | nodenext`; they
+  silently became `any` before.
+- The `share` icon renders.
+
+### Changed
+
+- Styles: disabled is visible on inverted surfaces (primary button, selected
+  chip, switched-on toggle); a focused input and an invalid one differ (focus
+  is an outer outline, error an inset frame with a hatch band); toggle on/off
+  are unmistakable; every pressable inverts while pressed; hit areas are at
+  least 44 px; long labels wrap; placeholders are italic; the focus ring no
+  longer depends on `.ink-page`. Visual baselines change accordingly.
+- `<e-input-number>` reports `NaN`, not `0`, in `e-change` for an emptied
+  field.
+- `<e-slider>` snaps values to the step grid; its ticks align with the track.
+- `<e-dropdown>` closes when focus leaves it.
+- `<e-list>` renders a `header`/`footer` slot added after mount; `<e-empty>`
+  and `<e-result>` show every `slot="action"` child.
+- The barrel size budget is 70 KB brotli (was 66 KB); the barrel is at 69 KB.
+- `<e-form>` fires `e-invalid` one task after the blocked submit.
+- `aria-required` moved off buttons and groups (select, cascader, date picker,
+  checkbox group); "required" is announced through a description instead.
+- The unused classes `.ink-flex`, `.ink-iflex`, `.ink-grid`, `.ink-space` and
+  `.ink-space--vertical` are gone from the stylesheet.
+- `define()` warns once when a different class claims a registered tag.
+- Documented browser floor corrected to Chrome/Edge 94, Firefox 98,
+  Safari 16.4. The CSS build now honours `.browserslistrc`.
+
+### Added
+
+- Properties for JSON attributes: `data`/`columns` on `<e-table>`, `events`
+  on `<e-agenda>` and `<e-calendar>`, `data`/`options` on `<e-cascader>` and
+  `<e-tree-select>`, `data` on `<e-tree>`. A property assigned before the
+  element is defined is kept.
+- `disabled`, `required`, `readOnly` and `labels` on every form control;
+  `value` on `<e-segmented>`.
+- `value` as an alias for `key` on `<e-tab>` and `<e-collapse-panel>`, because
+  React reserves `key`.
+- Token `--ink-hatch-disabled-inverted`; `sort` icon.
+- README section on known limitations with frameworks; `SECURITY.md`.
+
 ## [2.0.0] — 2026-08-29
 
 The first major release since 1.0. Everything below is additive except the

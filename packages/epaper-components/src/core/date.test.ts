@@ -2,7 +2,7 @@
 // local-midnight `Date`; these tests pin the assumption so accidental UTC
 // rewrites do not regress the date pickers.
 import { describe, it, expect } from 'vitest';
-import { parseYMD, ymd, pad2, parseHM, hm } from './date';
+import { daysInMonth, hm, makeDate, pad2, parseHM, parseYMD, ymd } from './date';
 
 describe('pad2', () => {
   it('pads single digits to two characters', () => {
@@ -114,5 +114,17 @@ describe('years below 100 (v2.0.0)', () => {
   it('still rejects a day that does not exist', () => {
     expect(parseYMD('2023-02-29')).toBeNull();
     expect(parseYMD('2024-02-29')).not.toBeNull();
+  });
+});
+
+describe('makeDate / daysInMonth', () => {
+  it('keeps two-digit years and rolls out-of-range parts over', () => {
+    expect(ymd(makeDate(50, 2, 10))).toBe('0050-03-10');
+    expect(ymd(makeDate(2026, 12, 1))).toBe('2027-01-01');
+  });
+
+  it('knows leap years', () => {
+    expect(daysInMonth(2024, 1)).toBe(29);
+    expect(daysInMonth(2026, 1)).toBe(28);
   });
 });

@@ -71,6 +71,7 @@ export class EInput extends BaseFormControl {
 
   connectedCallback() {
     if (this._wired) return;
+    this.upgradeProperties();
     this._wired = true;
     const id = this.id ? `${this.id}-control` : randId('e-i');
     const label = this.getAttribute('label');
@@ -79,7 +80,8 @@ export class EInput extends BaseFormControl {
     const placeholder = this.getAttribute('placeholder') || '';
     // `??`, not `||`: an explicit `value=""` is a value — the author saying
     // "start empty" — and must not fall through to `default-value`.
-    const value = this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
+    const value =
+      this._presetValue ?? this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
     const ariaLabel = this.getAttribute('aria-label') || '';
     const error = boolAttr(this, 'error');
     // The HTML spec, not the library's `x="false"` convention, governs
@@ -215,7 +217,7 @@ export class EInput extends BaseFormControl {
       this._input.value = v;
       this._value = this._input.value;
     } else {
-      this._value = v;
+      this._value = this._presetValue = v ?? '';
     }
     this.internals.setFormValue(this._value);
     this._syncValidity();

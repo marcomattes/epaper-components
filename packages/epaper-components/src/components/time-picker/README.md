@@ -2,22 +2,29 @@
 
 # `<e-time-picker>`
 
-<p><img alt="e-time-picker screenshot" src="../__tests__/__screenshots__/inputs-timepicker--afternoon.png" width="480" /></p>
+<p><img alt="e-time-picker screenshot" src="../__tests__/__screenshots__/inputs-timepicker-afternoon-chromium-linux.png" width="480" /></p>
 
 Hour/minute picker with stepper buttons.
 
 Form-associated: participates in `<form>` submission and FormData.
 
+Since v1.0.1.
+
 > Source: [time-picker.ts](./time-picker.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default   | Description                                                                        |
-| ------------------ | --------- | --------- | ---------------------------------------------------------------------------------- |
-| `value`            | `string`  | `'00:00'` | Current time in `HH:MM` format. Wraps around the 24-hour and 60-minute boundaries. |
-| `required`         | `boolean` | —         | Requires a valid time value. The default `00:00` satisfies this constraint.        |
-| `required-message` | `string`  | —         | Message reported when no required time is selected.                                |
-| `name`             | `string`  | —         | Form field name. Required to participate in `FormData`.                            |
+| Attribute          | Type      | Default   | Description                                                                                                                                                                                                                                                                                      |
+| ------------------ | --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `value`            | `string`  | `'00:00'` | Current time in `HH:MM` format. Wraps around the 24-hour and 60-minute boundaries.                                                                                                                                                                                                               |
+| `disabled`         | `boolean` | —         | Disables interaction: both spinbuttons leave the tab flow, the stepper buttons are inert and no click or key changes the time. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean` | —         | Requires a valid time value. The default `00:00` satisfies this constraint.                                                                                                                                                                                                                      |
+| `required-message` | `string`  | —         | Message reported when no required time is selected.                                                                                                                                                                                                                                              |
+| `default-value`    | `string`  | —         | Initial time in `HH:MM` format. Applied at mount when `value` is absent (since v2.1.0), and restored by a form reset.                                                                                                                                                                            |
+| `name`             | `string`  | —         | Form field name. Required to participate in `FormData`.                                                                                                                                                                                                                                          |
+| `aria-label`       | `string`  | —         | Accessible name, forwarded to the group around the two spinbuttons. (since v2.1.0)                                                                                                                                                                                                               |
+| `aria-labelledby`  | `string`  | —         | Ids naming the control, forwarded like `aria-label`. (since v2.1.0)                                                                                                                                                                                                                              |
+| `aria-describedby` | `string`  | —         | Ids describing the control, forwarded to the group. (since v2.1.0)                                                                                                                                                                                                                               |
 
 ## Events
 

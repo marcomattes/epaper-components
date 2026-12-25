@@ -2,20 +2,34 @@
 
 # `<e-timeline>`
 
-<p><img alt="e-timeline screenshot" src="../__tests__/__screenshots__/display-timeline--default.png" width="480" /></p>
+<p><img alt="e-timeline screenshot" src="../__tests__/__screenshots__/display-timeline-default-chromium-linux.png" width="480" /></p>
 
 Vertical list of timestamped events with marker bullets.
 
-Reads its entries from child `<e-timeline-item>` elements at connect time.
+Reads its entries from child `<e-timeline-item>` elements and keeps them
+live: the authored items stay in the light DOM as the source of truth, and
+a `MutationObserver` re-syncs the rendered `<ol>` whenever one is added,
+removed, retitled or re-timed. Rows keep their DOM identity across a sync —
+only the text and attributes that actually changed are patched.
+
+Because the items stay put they would otherwise render twice, so each one
+is hidden with an inline `display:none` when it is first wired. The stable
+form of that is a `e-timeline-item { display: none; }` rule in
+`components.css`; the inline style is what guarantees it without one.
+
 Items are rendered as `<li>` rows with a marker, time label, title and
-default-slot body. Layout is fully static — there are no animations.
+default-slot body. The body is a _clone_ of the item's child nodes, re-cloned
+only when the item's own markup changes. Layout is fully static — there are
+no animations.
+
+Since v1.0.1.
 
 > Source: [timeline.ts](./timeline.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
+| Attribute       | Type              | Default  | Description                                       |
+| --------------- | ----------------- | -------- | ------------------------------------------------- |
 | `time-position` | `'left'\|'right'` | `'left'` | Side of the rail where the timestamp is rendered. |
 
 ## Events
@@ -24,6 +38,24 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                                    |
+| ----------- | ---------------------------------------------- |
 | _(default)_ | Default slot for `<e-timeline-item>` children. |
+
+## `<e-timeline-item>`
+
+Single entry inside an `<e-timeline>`.
+
+Acts as a data carrier; the parent timeline renders the actual row and hides
+this element. The default slot is rendered as the entry body and may contain
+HTML; editing it after mount updates the rendered row.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type                           | Default     | Description                            |
+| --------- | ------------------------------ | ----------- | -------------------------------------- |
+| `time`    | `string`                       | —           | Timestamp shown in the gutter.         |
+| `title`   | `string`                       | —           | Bold heading for the entry.            |
+| `variant` | `'default'\|'done'\|'pending'` | `'default'` | Visual treatment of the marker bullet. |

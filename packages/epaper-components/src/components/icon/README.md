@@ -2,19 +2,21 @@
 
 # `<e-icon>`
 
-<p><img alt="e-icon screenshot" src="../__tests__/__screenshots__/primitives-icon--allicons.png" width="480" /></p>
+<p><img alt="e-icon screenshot" src="../__tests__/__screenshots__/primitives-icon-allicons-chromium-linux.png" width="480" /></p>
 
 Inline SVG icon resolved by name from the built-in icon set.
+
+Since v1.0.1.
 
 > Source: [icon.ts](./icon.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `name` | `string` | — | Icon identifier (must exist in the `ICONS` registry). |
-| `size` | `number` | `20` | Pixel size (width and height). |
-| `label` | `string` | — | Accessible label. Without a label the icon is treated as decorative. |
+| Attribute | Type     | Default | Description                                                                                                                                                   |
+| --------- | -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | `string` | —       | Icon identifier. Must be an own key of the `ICONS` registry; anything else (including inherited `Object.prototype` names such as `toString`) renders nothing. |
+| `size`    | `number` | `20`    | Pixel size (width and height). Fractions are kept; values below 1 are clamped to 1.                                                                           |
+| `label`   | `string` | —       | Accessible label. Without a label the icon is treated as decorative.                                                                                          |
 
 ## Events
 

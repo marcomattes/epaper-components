@@ -8,6 +8,7 @@
 // Assertions marked `QUIRK:` pin current behaviour that looks wrong, so a
 // future fix surfaces as a failing test rather than as silent drift.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { ICONS } from '../../core/icons';
 
 beforeAll(async () => {
@@ -36,6 +37,8 @@ beforeAll(async () => {
   // v2.0.0 maturity work — see the "v2.0.0" sections at the end of this file.
   await import('../textarea/textarea');
   await import('../tabs/tabs');
+  await import('../segmented/segmented');
+  await import('../collapse/collapse');
   await import('../steps/steps');
   await import('../title/title');
   await import('../text/text');
@@ -43,6 +46,8 @@ beforeAll(async () => {
   await import('../sparkline/sparkline');
   await import('../qrcode/qrcode');
   await import('../alert/alert');
+  await import('../empty/empty');
+  await import('../result/result');
   // v2.0.0: `<e-form-item>` resolves its control through the custom-element
   // registry, so the controls it wraps have to be registered here.
   await import('../input/input');
@@ -3785,7 +3790,7 @@ describe('release-review regressions · v2.0.0', () => {
     expect(late.getAttribute('aria-label')).toBe('Later');
   });
 
-  it('e-list drops a late slotted node instead of adopting it as a row', async () => {
+  it('e-list renders a late slotted footer in its region, not as a row', async () => {
     const el = mount('<e-list><e-list-item title="one"></e-list-item></e-list>');
     const body = el.querySelector('.ink-list__body')!;
     expect(body.children).toHaveLength(1);
@@ -3799,7 +3804,7 @@ describe('release-review regressions · v2.0.0', () => {
 
     // Header and footer belong to their own regions; everything else appended
     // after mount is a row and is adopted into the body.
-    expect(el.contains(footer)).toBe(false);
+    expect(footer.parentElement!.className).toBe('ink-list__footer');
     expect(body.children).toHaveLength(2);
   });
 
@@ -3871,5 +3876,593 @@ describe('release-review regressions · v2.0.0', () => {
     // Writing `canvas.width` resets the backing store even for an unchanged
     // number, which would wipe a signature the user had already drawn.
     expect(canvas.toDataURL()).toBe(painted);
+  });
+});
+
+describe('slots of nested components · v2.1.0', () => {
+  const owner = (el: HTMLElement, id: string): string =>
+    el.querySelector(`#${id}`)!.closest('e-card, e-card-image, e-empty, e-list, e-list-item')!.id;
+
+  it.each([
+    ['e-card', '<e-card id="in"><b slot="action" id="s">x</b></e-card>'],
+    ['e-card-image', '<e-card-image id="in"><b slot="footer" id="s">x</b></e-card-image>'],
+    ['e-alert', '<e-empty id="in"><b slot="action" id="s">x</b></e-empty>'],
+    ['e-empty', '<e-card id="in"><b slot="action" id="s">x</b></e-card>'],
+    ['e-list-item', '<e-list-item id="in"><b slot="trailing" id="s">x</b></e-list-item>'],
+  ])('%s leaves a slotted node to the component it was written for', (tag, inner) => {
+    const el = mount(`<${tag} id="out"><div>${inner}</div></${tag}>`);
+    // `e-empty` drops default content; the point there is that it took nothing.
+    if (tag === 'e-empty') expect(el.querySelector('.ink-empty__action')!.children).toHaveLength(0);
+    else expect(owner(el, 's')).toBe('in');
+  });
+
+  it('e-result and e-list leave a nested action and footer alone', () => {
+    const result = mount(
+      '<e-result><e-card id="in"><b slot="action" id="s">x</b></e-card></e-result>',
+    );
+    expect(result.querySelector('.ink-result__action')!.children).toHaveLength(0);
+    const list = mount(`<e-list><e-list-item>
+        <e-card-image id="in"><b slot="footer" id="s">x</b></e-card-image>
+      </e-list-item></e-list>`);
+    expect(owner(list, 's')).toBe('in');
+    expect(list.querySelector('.ink-list__footer')).toBeNull();
+  });
+
+  it('e-list adopts a row appended while it was detached', () => {
+    const list = mount('<e-list><e-list-item title="A"></e-list-item></e-list>');
+    const parent = list.parentElement!;
+    list.remove();
+    const row = document.createElement('e-list-item');
+    row.setAttribute('title', 'B');
+    list.appendChild(row);
+    parent.appendChild(list);
+    expect(row.parentElement!.className).toBe('ink-list__body');
+  });
+});
+
+describe('localized control names · v2.1.0', () => {
+  it('names the dismiss controls and the empty state in the page language', () => {
+    const el = mount(`<div lang="de"><e-alert closable>x</e-alert>
+        <e-tag closable>y</e-tag><e-empty></e-empty></div>`);
+    expect(el.querySelector('.ink-alert__close')!.getAttribute('aria-label')).toBe('Ausblenden');
+    expect(el.querySelector('.ink-tag__close')!.getAttribute('aria-label')).toBe('Entfernen');
+    expect(el.querySelector('.ink-empty__title')!.textContent).toBe('Keine Daten');
+  });
+});
+
+describe('icon paths · v2.1.0', () => {
+  it('has no zero-length arc, which draws nothing', () => {
+    const broken = Object.entries(ICONS)
+      .filter(([, d]) => /a[\d.]+ [\d.]+ \d+ [01] [01] 0 0(?![\d.])/i.test(d))
+      .map(([name]) => name);
+    expect(broken).toEqual([]);
+  });
+
+  it('draws the three nodes of the share icon', () => {
+    const svg = mount(`<svg viewBox="0 0 24 24"><path d="${ICONS.share}"></path></svg>`);
+    const box = svg.querySelector('path')!.getBBox();
+    expect([box.x, box.y, box.width, box.height].map(Math.round)).toEqual([3, 3, 18, 18]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// v2.1.0 · the light DOM is written to by both sides, at any time
+// ---------------------------------------------------------------------------
+
+/** Markup with every id, and what refers to it, replaced by its order of appearance. */
+const normalized = (el: Element): string => {
+  let out = el.outerHTML;
+  const ids = [...out.matchAll(/ (?:id|form)="([^"]+)"| name="(e-rg-[^"]+)"/g)];
+  new Set(ids.map((m) => m[1] ?? m[2]!)).forEach((id) => {
+    out = out.replaceAll(new RegExp(`(["# ])${id}(?=[" ])`, 'g'), '$1ID');
+  });
+  return out;
+};
+
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Tag, class of the rendered root, and a content node the component accepts. */
+const WRAPPERS: Array<[tag: string, root: string, node: string]> = [
+  ['e-affix', 'ink-affix', '<b>new</b>'],
+  ['e-alert', 'ink-alert', '<b>new</b>'],
+  ['e-badge', 'ink-badge', '<b>new</b>'],
+  ['e-badge-count count="3"', 'ink-badge-count', '<b>new</b>'],
+  ['e-button', 'ink-btn', '<b>new</b>'],
+  ['e-button variant="destructive"', 'ink-btn', '<b>new</b>'],
+  ['e-card title="T"', 'ink-card', '<b slot="action">new</b>'],
+  ['e-card', 'ink-card', '<b>new</b>'],
+  ['e-card-image title="T" cover="hatch"', 'ink-card', '<b slot="footer">new</b>'],
+  ['e-card-image', 'ink-card', '<b>new</b>'],
+  ['e-chip', 'ink-chip', '<b>new</b>'],
+  ['e-dialog open heading="H"', 'ink-dialog', '<b>new</b>'],
+  ['e-dialog open', 'ink-dialog', '<b slot="footer">new</b>'],
+  ['e-empty description="D"', 'ink-empty', '<b slot="action">new</b>'],
+  ['e-form', 'ink-form', '<b>new</b>'],
+  ['e-form-item label="L" hint="H"', 'ink-form-item', '<e-input name="new"></e-input>'],
+  ['e-layout-header', 'ink-layout__header', '<b>new</b>'],
+  ['e-layout-sider', 'ink-layout__sider', '<b>new</b>'],
+  ['e-layout-content', 'ink-layout__content', '<b>new</b>'],
+  ['e-layout-footer', 'ink-layout__footer', '<b>new</b>'],
+  ['e-link href="/x"', 'ink-link', '<b>new</b>'],
+  ['e-list', 'ink-list', '<e-list-item title="new"></e-list-item>'],
+  ['e-list', 'ink-list', '<b slot="header">new</b>'],
+  ['e-list header-title="T"', 'ink-list', '<b slot="header">new</b>'],
+  ['e-list header-title="T"', 'ink-list', '<b slot="footer">new</b>'],
+  ['e-list-item title="T" description="D"', 'ink-list__item', '<b>new</b>'],
+  ['e-list-item title="T"', 'ink-list__item', '<b slot="leading">new</b>'],
+  ['e-list-item description="D"', 'ink-list__item', '<b slot="trailing">new</b>'],
+  ['e-popover open heading="H"', 'ink-popover', '<b>new</b>'],
+  ['e-popover', 'ink-popover', '<button slot="trigger">new</button>'],
+  ['e-popconfirm message="M"', 'ink-popconfirm', '<button slot="trigger">new</button>'],
+  ['e-result title="T"', 'ink-result', '<b slot="action">new</b>'],
+  ['e-ribbon text="T"', 'ink-ribbon', '<b>new</b>'],
+  ['e-splitter', 'ink-splitter', '<b slot="b">new</b>'],
+  ['e-tag closable', 'ink-tag', '<b>new</b>'],
+  ['e-text as="p"', 'ink-text', '<b>new</b>'],
+  ['e-title anchor', 'ink-title', '<b>new</b>'],
+  ['e-watermark content="W"', 'ink-watermark', '<b>new</b>'],
+];
+
+const CARRIERS: Array<[tag: string, root: string, items: string]> = [
+  ['e-anchor', '.ink-anchor', '<e-anchor-item href="#a" title="A"></e-anchor-item>'],
+  ['e-avatar-group', '.ink-avatar-group', '<e-avatar-item name="Ada B"></e-avatar-item>'],
+  [
+    'e-breadcrumb',
+    '.ink-breadcrumb',
+    '<e-breadcrumb-item href="/">A</e-breadcrumb-item><e-breadcrumb-item>B</e-breadcrumb-item>',
+  ],
+  [
+    'e-checkbox-group value="a" required',
+    '[role="group"]',
+    '<e-cbox-option value="a" label="A"></e-cbox-option>',
+  ],
+  [
+    'e-collapse default-open="a"',
+    '.ink-collapse',
+    '<e-collapse-panel key="a" heading="A"><e-button>Go</e-button></e-collapse-panel>',
+  ],
+  [
+    'e-description-list',
+    '.ink-desc-list',
+    '<e-desc-item term="A"><e-button>Go</e-button></e-desc-item>',
+  ],
+  ['e-dropdown', '.ink-dropdown', '<e-dropdown-item label="A"></e-dropdown-item>'],
+  [
+    'e-dropdown align="right"',
+    '.ink-dropdown',
+    '<e-button slot="trigger">T</e-button><e-dropdown-item label="A"></e-dropdown-item>',
+  ],
+  ['e-float-button-group', '.ink-fab-group', '<e-fab-item icon="plus" label="A"></e-fab-item>'],
+  [
+    'e-menu value="b"',
+    '.ink-menu',
+    '<e-menu-item value="a" label="A"><e-menu-item value="b" label="B" badge="2"></e-menu-item></e-menu-item>',
+  ],
+  ['e-radio-group value="a"', '.ink-radio-group', '<e-radio value="a" label="A"></e-radio>'],
+  ['e-segmented value="a"', '.ink-segmented', '<e-segment value="a" label="A"></e-segment>'],
+  ['e-select value="a" name="s"', '.ink-select', '<e-option value="a" label="A"></e-option>'],
+  ['e-steps current="1"', '.ink-steps', '<e-step title="A"></e-step><e-step title="B"></e-step>'],
+  [
+    'e-tabs value="b"',
+    '.ink-tabs',
+    '<e-tab key="a" label="A" count="2"><p>one</p></e-tab><e-tab key="b" label="B"><p>two</p></e-tab>',
+  ],
+  [
+    'e-timeline',
+    '.ink-timeline',
+    '<e-timeline-item title="A"><e-button>Go</e-button></e-timeline-item>',
+  ],
+];
+
+const html = (open: string, inner = ''): string => `<${open}>${inner}</${open.split(' ')[0]}>`;
+
+describe('children and rendered output share one parent · v2.1.0', () => {
+  beforeAll(async () => {
+    await import('../../index');
+  });
+  // An `open` dialog left behind would make the rest of the page inert.
+  afterEach(() => document.querySelectorAll('e-dialog').forEach((el) => el.remove()));
+
+  describe.each(WRAPPERS)('<%s> as .%s with %s', (open, root, node) => {
+    it('takes in children that arrive after it connected', async () => {
+      const atOnce = mount(html(open, `one${node}`));
+      const streamed = mount(html(open));
+      streamed.append('one');
+      await settled();
+      streamed.insertAdjacentHTML('beforeend', node);
+      await settled();
+      await settled();
+      expect(streamed.childNodes).toHaveLength(1);
+      expect(normalized(streamed)).toBe(normalized(atOnce));
+    });
+
+    it('keeps its root when the content is replaced wholesale', async () => {
+      const el = mount(html(open, 'old'));
+      const before = el.querySelector(`:scope > .${root}`)!;
+      el.innerHTML = node;
+      const added = el.firstElementChild!;
+      await settled();
+      await settled();
+      expect([...el.childNodes]).toEqual([before]);
+      expect(before.contains(added)).toBe(true);
+      expect(el.textContent).not.toContain('old');
+      const fresh = mount(html(open, node));
+      await settled();
+      expect(normalized(el)).toBe(normalized(fresh));
+    });
+
+    it('renders once from its own output', async () => {
+      const el = mount(html(open, node));
+      await settled();
+      const expected = normalized(el);
+      const copy = el.cloneNode(true) as HTMLElement;
+      const markup = el.outerHTML;
+      el.remove();
+      const box = mount('<div></div>');
+      box.append(copy);
+      await settled();
+      expect(normalized(copy)).toBe(expected);
+      copy.remove();
+      box.innerHTML = markup;
+      await settled();
+      expect(normalized(box.firstElementChild!)).toBe(expected);
+    });
+  });
+
+  it.each(WRAPPERS.filter(([, , node]) => node === '<b>new</b>'))(
+    'keeps a node prepended to <%s> in front',
+    async (open, root) => {
+      const el = mount(html(open, 'old'));
+      el.insertAdjacentHTML('afterbegin', '<i>1</i><i>2</i>');
+      await settled();
+      expect(el.querySelector(`:scope > .${root}`)!.textContent).toContain('12old');
+    },
+  );
+
+  it.each([
+    'e-affix',
+    'e-alert',
+    'e-badge',
+    'e-button',
+    'e-card',
+    'e-chip',
+    'e-link',
+    'e-tag',
+    'e-text',
+    'e-title',
+  ])('%s shows a label written with textContent', async (tag) => {
+    const el = mount(html(tag, 'Save'));
+    const root = el.firstElementChild!;
+    el.textContent = 'Saving';
+    await settled();
+    expect(el.firstElementChild).toBe(root);
+    expect(el.textContent!.trim()).toBe('Saving');
+    expect(root.checkVisibility()).toBe(true);
+  });
+
+  describe.each(CARRIERS)('<%s>', (open, root, items) => {
+    it('renders once from its own output', async () => {
+      const el = mount(html(open, items));
+      await settled();
+      await settled();
+      const expected = normalized(el);
+      const markup = el.outerHTML;
+      const copy = el.cloneNode(true) as HTMLElement;
+      const box = mount('<div></div>');
+      box.append(copy);
+      await settled();
+      expect(normalized(copy)).toBe(expected);
+      box.innerHTML = markup;
+      await settled();
+      expect(normalized(box.firstElementChild!)).toBe(expected);
+    });
+
+    it('keeps its root when the items are replaced wholesale', async () => {
+      const el = mount(html(open, items));
+      await settled();
+      const before = el.querySelector(root)!;
+      const count = before.querySelectorAll('*').length;
+      el.innerHTML = items;
+      await settled();
+      await settled();
+      expect(el.querySelectorAll(root)).toHaveLength(1);
+      const after = el.querySelector(root)!;
+      // `e-menu` always renders a changed item tree anew.
+      if (!open.startsWith('e-menu')) expect(after).toBe(before);
+      expect(after.checkVisibility()).toBe(true);
+      expect(after.querySelectorAll('*').length).toBe(count);
+    });
+  });
+
+  it('e-avatar and e-toc render once from their own output', async () => {
+    const box = mount('<div><h2>Intro</h2><e-avatar name="Ada B"></e-avatar><e-toc></e-toc></div>');
+    await settled();
+    const count = box.querySelectorAll('*').length;
+    const copy = box.cloneNode(true) as HTMLElement;
+    box.replaceWith(copy);
+    mounted.push(copy);
+    await settled();
+    expect(copy.querySelectorAll('*').length).toBe(count);
+  });
+
+  it.each([
+    ['<e-description-list><e-desc-item term="t">@</e-desc-item></e-description-list>', 'dd'],
+    ['<e-timeline><e-timeline-item title="t">@</e-timeline-item></e-timeline>', '.ink-timeline'],
+    [
+      '<e-collapse><e-collapse-panel key="k">@</e-collapse-panel></e-collapse>',
+      '.ink-collapse__body',
+    ],
+  ])('a component inside an item body renders once: %s', async (markup, body) => {
+    const el = mount(markup.replace('@', '<e-button>Go</e-button>'));
+    await settled();
+    await settled();
+    expect(el.querySelectorAll(`${body} button`)).toHaveLength(1);
+    expect(el.querySelector(`${body} button`)!.textContent).toBe('Go');
+  });
+
+  it('submits a field that was added to a mounted form', async () => {
+    const el = mount('<e-form><e-button type="submit">Go</e-button></e-form>');
+    el.insertAdjacentHTML(
+      'beforeend',
+      '<e-form-item label="A"><e-input name="a" value="1"></e-input></e-form-item>',
+    );
+    await settled();
+    expect([...new FormData(el.querySelector('form')!)]).toEqual([['a', '1']]);
+  });
+
+  it('gives a cloned field an id and a description of its own', async () => {
+    const item = mount(
+      '<e-form-item label="Mail" hint="Work" error="Bad" required><e-input></e-input></e-form-item>',
+    );
+    const copy = item.cloneNode(true) as HTMLElement;
+    item.after(copy);
+    mounted.push(copy);
+    await settled();
+    const [a, b] = [item, copy].map((el) => el.querySelector('e-input')!);
+    expect(b!.id).not.toBe(a!.id);
+    expect(copy.querySelector('label')!.htmlFor).toBe(b!.id);
+    expect(b!.getAttribute('aria-describedby')).toBe(copy.querySelector('.ink-error')!.id);
+
+    // What the original wrote onto the control now follows the copy.
+    for (const name of ['label', 'hint', 'error', 'required']) copy.removeAttribute(name);
+    for (const name of ['aria-label', 'aria-describedby', 'error', 'required']) {
+      expect(b!.hasAttribute(name), name).toBe(false);
+    }
+  });
+
+  it('leaves an unmanaged control of a cloned item alone', async () => {
+    const item = mount('<e-form-item label="Plain"><input></e-form-item>');
+    const copy = item.cloneNode(true) as HTMLElement;
+    item.after(copy);
+    mounted.push(copy);
+    await settled();
+    expect(copy.querySelectorAll('input')).toHaveLength(1);
+    expect(copy.querySelectorAll('label')).toHaveLength(1);
+  });
+
+  it('renders a changed title on a cloned row', async () => {
+    const row = mount('<e-list-item title="A" description="D"></e-list-item>');
+    const copy = row.cloneNode(true) as HTMLElement;
+    copy.setAttribute('title', 'B');
+    row.after(copy);
+    mounted.push(copy);
+    expect(copy.querySelector('.ink-list__title')!.textContent).toBe('B');
+    expect(copy.querySelectorAll('.ink-list__main > *')).toHaveLength(2);
+  });
+
+  it('keeps custom row content that uses the title class', async () => {
+    const row = mount(
+      '<e-list-item title="A"><p class="ink-list__title">Own</p><i>x</i></e-list-item>',
+    );
+    const copy = row.cloneNode(true) as HTMLElement;
+    row.after(copy);
+    mounted.push(copy);
+    expect(copy.querySelector('.ink-list__main')!.innerHTML).toBe(
+      '<p class="ink-list__title">Own</p><i>x</i>',
+    );
+  });
+
+  it('falls back to the attributes when a row loses its content', async () => {
+    const row = mount('<e-list-item title="A"><b slot="leading">x</b><b>custom</b></e-list-item>');
+    row.replaceChildren();
+    await settled();
+    expect(row.querySelector('.ink-list__title')!.textContent).toBe('A');
+    expect(row.querySelector('.ink-list__leading')).toBeNull();
+  });
+
+  it('falls back to header-title when a list loses its header', async () => {
+    const list = mount(
+      '<e-list header-title="T"><b slot="header">H</b><b slot="footer">F</b></e-list>',
+    );
+    list.replaceChildren();
+    await settled();
+    expect(list.querySelector('.ink-list__header')!.textContent).toBe('T');
+    expect(list.querySelector('.ink-list__footer')).toBeNull();
+  });
+
+  it('drops the action and footer regions of a card that lost them', async () => {
+    const card = mount('<e-card><b slot="action">A</b>x</e-card>');
+    const image = mount('<e-card-image><b slot="footer">F</b>x</e-card-image>');
+    card.textContent = 'y';
+    image.textContent = 'y';
+    await settled();
+    expect(card.querySelector('.ink-card__header')).toBeNull();
+    expect(image.querySelector('.ink-card__footer')).toBeNull();
+    expect(card.textContent + image.textContent!).toBe('yy');
+  });
+
+  it('puts a second slotted node where the first mount would', async () => {
+    const card = mount('<e-card><b slot="action">1</b></e-card>');
+    const alert = mount('<e-alert><b slot="action">1</b></e-alert>');
+    const row = mount('<e-list-item><b slot="leading">1</b></e-list-item>');
+    const image = mount('<e-card-image><b slot="footer">1</b></e-card-image>');
+    const popover = mount('<e-popover><button slot="trigger">1</button></e-popover>');
+    const pane = mount('<e-splitter><b slot="a">1</b></e-splitter>');
+    const slots = ['action', 'action', 'leading', 'footer', 'trigger', 'a'];
+    [card, alert, row, image, popover, pane].forEach((el, i) =>
+      el.insertAdjacentHTML('beforeend', `<b slot="${slots[i]}">2</b>`),
+    );
+    await settled();
+    expect(card.querySelector('.ink-card__body')!.textContent).toBe('2');
+    expect(alert.querySelector('.ink-alert__body')!.textContent).toBe('2');
+    expect(row.querySelector('.ink-list__main')!.textContent).toBe('2');
+    expect(image.querySelector('.ink-card__body')!.textContent).toBe('2');
+    expect(popover.querySelector('[data-trigger]')!.textContent).toBe('1');
+    expect(pane.textContent).toBe('1');
+  });
+
+  it('still opens the popover and the menu from a trigger that came late', async () => {
+    const box = mount(
+      '<div><e-popover>x</e-popover><e-dropdown><e-dropdown-item label="A"></e-dropdown-item></e-dropdown></div>',
+    );
+    for (const [tag, panel] of [
+      ['e-popover', '.ink-popover__panel'],
+      ['e-dropdown', '.ink-dropdown__menu'],
+    ] as const) {
+      const el = box.querySelector(tag)!;
+      el.insertAdjacentHTML('beforeend', '<e-button slot="trigger">Late</e-button>');
+      await settled();
+      const buttons = el.querySelectorAll<HTMLElement>('[data-trigger] button');
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0]!.getAttribute('aria-expanded')).toBe('false');
+      await userEvent.click(buttons[0]!);
+      expect(el.querySelector(panel)!.checkVisibility()).toBe(true);
+      expect(buttons[0]!.getAttribute('aria-expanded')).toBe('true');
+      await userEvent.click(buttons[0]!);
+    }
+  });
+
+  it('puts an open dialog back into the top layer when its content is replaced', async () => {
+    const el = mount('<e-dialog open>old</e-dialog>');
+    const events: string[] = [];
+    for (const type of ['e-open', 'e-close']) el.addEventListener(type, () => events.push(type));
+    el.textContent = 'new';
+    await settled();
+    await settled();
+    expect(el.querySelector('dialog')!.matches(':modal')).toBe(true);
+    expect(el.hasAttribute('open')).toBe(true);
+    expect(events).toEqual([]);
+
+    // Detached, there is no top layer to go back to; reconnecting restores it.
+    const parent = el.parentElement!;
+    el.remove();
+    el.textContent = 'newer';
+    await settled();
+    expect(el.querySelector('.ink-dialog__body')!.textContent).toBe('newer');
+    parent.append(el);
+    expect(el.querySelector('dialog')!.matches(':modal')).toBe(true);
+  });
+
+  it('keeps the listeners of a control whose label was replaced', async () => {
+    const box = mount(
+      '<div><e-button>a</e-button><e-chip>a</e-chip><e-tag closable>a</e-tag></div>',
+    );
+    const seen: string[] = [];
+    for (const type of ['e-click', 'e-change', 'e-close']) {
+      box.addEventListener(type, () => seen.push(type));
+    }
+    for (const el of box.children) el.textContent = 'b';
+    await settled();
+    for (const button of box.querySelectorAll('button')) await userEvent.click(button);
+    expect(seen).toEqual(['e-click', 'e-change', 'e-close']);
+  });
+
+  it('derives a generated heading id from the text that arrived last', async () => {
+    const el = mount('<e-title></e-title>');
+    el.append('Annual');
+    await settled();
+    el.append(' report');
+    await settled();
+    expect(el.querySelector('h1')!.id).toBe('annual-report');
+  });
+
+  it('keeps the panel state of nested tabs through a clone', async () => {
+    const el = mount(
+      `<e-tabs><e-tab key="a" label="A"><e-tabs><e-tab key="a" label="X"><p>deep</p></e-tab></e-tabs>
+      </e-tab><e-tab key="b" label="B"><p>two</p></e-tab></e-tabs>`,
+    );
+    await settled();
+    const copy = el.cloneNode(true) as HTMLElement;
+    el.replaceWith(copy);
+    mounted.push(copy);
+    await settled();
+    expect([...copy.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['deep', 'two']);
+    expect(copy.querySelectorAll('.ink-tabs')).toHaveLength(2);
+    expect(copy.querySelector('p')!.checkVisibility()).toBe(true);
+  });
+
+  it('writes nothing to the host on an attribute change', async () => {
+    const el = mount('<e-button>Save</e-button>');
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver((batch) => records.push(...batch));
+    observer.observe(el, { childList: true, subtree: true });
+    el.setAttribute('variant', 'primary');
+    await settled();
+    observer.disconnect();
+    expect(records).toEqual([]);
+  });
+});
+
+describe('properties assigned before the element is defined · v2.1.0', () => {
+  it.each([
+    ['e-table', { columns: [{ key: 'a', label: 'A' }], data: [{ a: 'cell' }] }, 'cell'],
+    ['e-tree', { data: [{ value: 'a', label: 'node' }] }, 'node'],
+    ['e-cascader', { data: [{ value: 'a', label: 'node' }], value: ['a'] }, 'node'],
+    ['e-cascader', { options: [{ value: 'a', label: 'node' }], value: ['a'] }, 'node'],
+    ['e-tree-select', { data: [{ value: 'a', label: 'node' }] }, 'node'],
+  ] as const)('%s renders them', async (tag, props, text) => {
+    // An element of an inert document is not upgraded until it is inserted
+    // here, which is the state a page is in before the library has loaded.
+    const early = document.implementation.createHTMLDocument('').createElement(tag);
+    Object.assign(early, props);
+    const box = mount('<div></div>');
+    box.append(early);
+    await settled();
+    expect(Object.keys(props).filter((name) => Object.hasOwn(early, name))).toEqual([]);
+    expect(early.textContent).toContain(text);
+  });
+
+  it.each(['e-agenda', 'e-calendar'])('%s reflects them', (tag) => {
+    const early = document.implementation.createHTMLDocument('').createElement(tag);
+    const events = [{ date: '2026-03-04', title: 'Launch' }];
+    Object.assign(early, { events });
+    mount('<div></div>').append(early);
+    expect(JSON.parse(early.getAttribute('events')!)).toEqual(events);
+    expect(Object.hasOwn(early, 'events')).toBe(false);
+  });
+
+  it.each([
+    [
+      'e-tabs',
+      '<e-tab key="a" label="A">one</e-tab><e-tab key="b" label="B">two</e-tab>',
+      'b',
+      '.ink-tabs__tab[aria-selected="true"]',
+      'B',
+    ],
+    [
+      'e-segmented',
+      '<e-segment value="a" label="A"></e-segment><e-segment value="b" label="B"></e-segment>',
+      'b',
+      '.ink-segmented__btn[aria-checked="true"]',
+      'B',
+    ],
+    [
+      'e-collapse',
+      '<e-collapse-panel key="a" heading="A">one</e-collapse-panel><e-collapse-panel key="b" heading="B">two</e-collapse-panel>',
+      ['b'],
+      'details[open] summary',
+      'B',
+    ],
+  ] as const)('%s applies an early value', async (tag, items, value, selector, label) => {
+    const early = document.implementation.createHTMLDocument('').createElement(tag);
+    early.innerHTML = items;
+    Object.assign(early, { value });
+    mount('<div></div>').append(early);
+    await settled();
+    expect(Object.hasOwn(early, 'value')).toBe(false);
+    expect((early as HTMLElement & { value: unknown }).value).toEqual(value);
+    const active = early.querySelectorAll(selector);
+    expect(active).toHaveLength(1);
+    expect(active[0]!.textContent).toContain(label);
   });
 });

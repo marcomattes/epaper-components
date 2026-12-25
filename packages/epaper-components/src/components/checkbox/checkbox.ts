@@ -13,6 +13,7 @@ import { BaseFormControl } from '../../core/base-form-control';
  * @attr {boolean} [disabled] - Disables interaction. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables.
  * @attr {string} [label] - Inline text label rendered next to the box.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
+ * @attr {boolean} [default-checked] - Initial state used when `checked` is not set, and the state restored by a form reset.
  * @attr {string} [value='on'] - Submitted value when checked.
  * @attr {boolean} [required] - Requires the checkbox to be checked.
  * @attr {string} [required-message] - Message reported when the required checkbox is unchecked.
@@ -34,6 +35,8 @@ export class ECheckbox extends BaseFormControl {
 
   private _wired = false;
   private _cb: HTMLInputElement | null = null;
+  /** `checked` was assigned as a property before the first render. */
+  private _presetChecked = false;
 
   private _syncFormValue(): void {
     const v = this.getAttribute('value') || 'on';
@@ -47,9 +50,15 @@ export class ECheckbox extends BaseFormControl {
 
   connectedCallback() {
     if (this._wired) return;
+    this.upgradeProperties();
     this._wired = true;
     const id = this.id ? `${this.id}-control` : randId('e-c');
-    const checked = boolAttr(this, 'checked');
+    // A state assigned before connect wins, `false` included; it is already
+    // reflected onto the attribute when `true`.
+    const checked =
+      this.hasAttribute('checked') || this._presetChecked
+        ? boolAttr(this, 'checked')
+        : boolAttr(this, 'default-checked');
     // The HTML spec, not the library's `x="false"` convention, governs
     // `disabled` on a form-associated element: presence alone disables, and
     // that is what the browser reports through `formDisabledCallback`.
@@ -129,9 +138,10 @@ export class ECheckbox extends BaseFormControl {
   }
 
   get checked(): boolean {
-    return this._cb?.checked || false;
+    return this._cb ? this._cb.checked : boolAttr(this, 'checked');
   }
   set checked(v: boolean) {
+    if (!this._cb) this._presetChecked = true;
     this._reflectChecked(v);
   }
 
@@ -151,8 +161,13 @@ export class ECheckbox extends BaseFormControl {
     return s;
   }
 
+  protected override activateFromLabel(): void {
+    this._cb?.click();
+    this.focus();
+  }
+
   protected override resetValue(): void {
-    const dflt = this.hasAttribute('default-checked');
+    const dflt = boolAttr(this, 'default-checked');
     this._reflectChecked(dflt);
     // Unconditional: a reset back to the state the attribute already names
     // still has to re-assert the input and the form value, because the native

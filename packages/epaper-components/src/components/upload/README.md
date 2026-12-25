@@ -2,7 +2,7 @@
 
 # `<e-upload>`
 
-<p><img alt="e-upload screenshot" src="../__tests__/__screenshots__/composite-upload--default.png" width="480" /></p>
+<p><img alt="e-upload screenshot" src="../__tests__/__screenshots__/composite-upload-default-chromium-linux.png" width="480" /></p>
 
 Drop-zone file picker with live file list and per-file removal.
 
@@ -11,25 +11,30 @@ Form-associated: holds real `File` objects and submits them through
 to a `FormData` under `name`; in single-file mode the lone `File` is
 submitted directly.
 
+Since v1.0.1.
+
 > Source: [upload.ts](./upload.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default | Description                                                                                               |
-| ------------------ | --------- | ------- | --------------------------------------------------------------------------------------------------------- |
-| `accept`           | `string`  | —       | Comma-separated MIME types or extensions forwarded to the underlying file input.                          |
-| `multiple`         | `boolean` | —       | Accept more than one file. When absent, picking a new file replaces the prior one.                        |
-| `max-size`         | `string`  | —       | Maximum size per file in bytes. Files exceeding the limit are rejected and the control is marked invalid. |
-| `max-files`        | `string`  | —       | Maximum number of files allowed in multi-file mode.                                                       |
-| `required`         | `boolean` | —       | Requires at least one selected file.                                                                      |
-| `required-message` | `string`  | —       | Message reported when no required file is selected.                                                       |
-| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                   |
+| Attribute          | Type      | Default | Description                                                                                                                                                                                                                                                                 |
+| ------------------ | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accept`           | `string`  | —       | Comma-separated MIME types or extensions forwarded to the underlying file input. A dropped file that does not match is rejected.                                                                                                                                            |
+| `capture`          | `string`  | —       | Forwarded verbatim to the native `capture` attribute, so a kiosk terminal opens the camera instead of the file browser. Present with no value picks the implementation-defined facing mode; `user` and `environment` name one explicitly.                                   |
+| `aria-label`       | —         | —       |                                                                                                                                                                                                                                                                             |
+| `multiple`         | `boolean` | —       | Accept more than one file. When absent, picking a new file replaces the prior one; removing the attribute while several files are held keeps the first and fires `e-change`.                                                                                                |
+| `max-size`         | `string`  | —       | Maximum size per file in bytes. Files exceeding the limit are rejected with a visible message; files already held are kept.                                                                                                                                                 |
+| `max-files`        | `string`  | —       | Maximum number of files allowed in multi-file mode.                                                                                                                                                                                                                         |
+| `disabled`         | `boolean` | —       | Disables interaction: the drop zone leaves the tab flow and no click, key or drop adds or removes a file. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean` | —       | Requires at least one selected file.                                                                                                                                                                                                                                        |
+| `required-message` | `string`  | —       | Message reported when no required file is selected.                                                                                                                                                                                                                         |
+| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                                                                                                                                                                                     |
 
 ## Events
 
-| Event      | Detail                         | Description                                                    |
-| ---------- | ------------------------------ | -------------------------------------------------------------- |
-| `e-change` | `CustomEvent<{files: File[]}>` | Fired whenever the selected file list changes (add or remove). |
+| Event      | Detail                         | Description                                                                                                                                |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `e-change` | `CustomEvent<{files: File[]}>` | Fired whenever the selected file list changes (add, remove, or truncation by `multiple`). `detail.files` is a snapshot, not the live list. |
 
 ## Slots
 
@@ -37,7 +42,6 @@ _None._
 
 ## Properties
 
-| Property | Type     | Read-only | Description |
-| -------- | -------- | --------- | ----------- |
-| `_value` | `File[]` | no        |             |
-| `value`  | `File[]` | no        |             |
+| Property | Type     | Read-only | Description                                                            |
+| -------- | -------- | --------- | ---------------------------------------------------------------------- |
+| `value`  | `File[]` | no        | A copy of the held files: mutating it never reaches the rendered list. |

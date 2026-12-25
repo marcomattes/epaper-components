@@ -10,8 +10,9 @@
 // markdown alternates and llms.txt iterate: those care about "every URL that
 // exists", not about which sequence a page belongs to.
 //
-// This module is imported by the browser bundle *and* by vite.site.config.ts
+// This module is imported by the browser bundle *and* by vite.config.ts
 // in Node, so it must stay free of browser-only APIs.
+import { BUNDLE_SIZE, COMPONENT_COUNT } from './data';
 import { ARTICLES, articleDir, articlePath, assertUniqueSlugs, type Article } from './articles';
 
 /** Canonical origin. No trailing slash. */
@@ -59,8 +60,7 @@ export const ROUTES: Route[] = [
     // the cover for the site's own subject, simply because the FAQ was the
     // only page that spelled "e-ink" next to "web components" in prose.
     title: 'EPaper — E-Ink Web Components for E-Paper Displays',
-    description:
-      'EPaper is an open-source library of 81 e-ink web components: vanilla custom elements for e-paper (eink) displays, with surgical DOM updates, no animations, no :hover and no Shadow DOM. 58 KB brotli, MIT licensed.',
+    description: `EPaper is an open-source library of ${COMPONENT_COUNT} e-ink web components: vanilla custom elements for e-paper (eink) displays, with surgical DOM updates, no animations, no :hover and no Shadow DOM. ${BUNDLE_SIZE} brotli, MIT licensed.`,
     heading: 'Web components for e-ink & e-paper.',
     folio: '01',
   },
@@ -78,7 +78,7 @@ export const ROUTES: Route[] = [
     path: '/components/',
     dir: 'components',
     nav: 'Components',
-    title: 'Components — All 81 EPaper custom elements',
+    title: `Components — All ${COMPONENT_COUNT} EPaper components`,
     description:
       'The complete EPaper component inventory for e-paper and e-ink displays: buttons, inputs, pickers, tables, calendars and layout primitives, each shipped as a standalone custom element you can import on its own.',
     heading: 'Every component, one tile each.',

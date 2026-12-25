@@ -139,18 +139,35 @@ All tokens are defined in `tokens.css` on `:root`.
 | ------------------- | ---------- | --------------------------- |
 | `--ink-fg`          | `#000`     | Foreground (text, borders)  |
 | `--ink-bg`          | `#fff`     | Background                  |
-| `--ink-fg-inverted` | `#fff`     | Inverted foreground         |
-| `--ink-bg-inverted` | `#000`     | Inverted background         |
+| `--ink-fg-inverted` | background | Text on an inverted surface |
+| `--ink-bg-inverted` | foreground | Fill of an inverted surface |
 | `--ink-accent`      | foreground | Progress and general accent |
 | `--ink-info`        | foreground | Informational status        |
 | `--ink-success`     | foreground | Success status              |
 | `--ink-warning`     | foreground | Warning status              |
 | `--ink-danger`      | foreground | Error/destructive status    |
 
+The two `-inverted` tokens are for your own CSS. `components.css` paints its
+inverted surfaces — a primary button, a selected option — as `--ink-fg` with
+`--ink-bg` text, so overriding the `-inverted` pair does not change them. The
+reason is the one given for the shorthands under [Borders](#borders): a value
+derived on `:root` would not follow a scoped `--ink-fg` override.
+
 The semantic colors default to `--ink-fg`, so the base theme remains strictly
 monochrome. The Kaleido theme maps them to `--kaleido-red`,
-`--kaleido-orange`, `--kaleido-green` and `--kaleido-blue`. They render as flat
-fills or two-color hatch patterns, never blended gradients.
+`--kaleido-orange`, `--kaleido-green` and `--kaleido-blue`, and colors the
+built-in `<e-status-pill>` states with them. They render as flat fills or
+two-color hatch patterns, never blended gradients.
+
+The panel palette itself is defined in `tokens.css`:
+
+| Token              | Default   | Used for                                              |
+| ------------------ | --------- | ----------------------------------------------------- |
+| `--kaleido-red`    | `#d11a1a` | `--ink-danger` in the Kaleido theme                   |
+| `--kaleido-orange` | `#e26a1b` | `--ink-warning` in the Kaleido theme                  |
+| `--kaleido-yellow` | `#e8c81c` | No component; too light for a border or text on white |
+| `--kaleido-green`  | `#1f8a3b` | `--ink-success` in the Kaleido theme                  |
+| `--kaleido-blue`   | `#1e4fb8` | `--ink-accent` and `--ink-info` in the Kaleido theme  |
 
 ### Borders
 
@@ -203,11 +220,12 @@ CSS, where there is nothing below to override them.
 
 ### Patterns
 
-| Token                  | Default                        | Description                  |
-| ---------------------- | ------------------------------ | ---------------------------- |
-| `--ink-hatch-disabled` | `repeating-linear-gradient(…)` | Disabled-state hatch overlay |
-| `--ink-hatch-error`    | `repeating-linear-gradient(…)` | Error-state hatch overlay    |
-| `--ink-hatch-cover`    | `repeating-linear-gradient(…)` | Cover hatch overlay          |
+| Token                           | Default                        | Description                                          |
+| ------------------------------- | ------------------------------ | ---------------------------------------------------- |
+| `--ink-hatch-disabled`          | `repeating-linear-gradient(…)` | Disabled-state hatch overlay                         |
+| `--ink-hatch-disabled-inverted` | `repeating-linear-gradient(…)` | Disabled hatch on an inverted surface (since v2.1.0) |
+| `--ink-hatch-error`             | `repeating-linear-gradient(…)` | Error-state hatch overlay                            |
+| `--ink-hatch-cover`             | `repeating-linear-gradient(…)` | Cover hatch overlay                                  |
 
 ### Component-scoped properties
 
@@ -220,6 +238,22 @@ component's own root, so overriding one there — or on an ancestor — is enoug
 | `--ink-agenda-track-h` | `.ink-agenda`        | `420px` | Height of one `<e-agenda>` day column. Entry blocks are positioned as percentages of it.                    |
 | `--ink-agenda-axis-w`  | `.ink-agenda`        | `60px`  | Width of the hour axis beside the columns.                                                                  |
 | `--ink-agenda-hours`   | `.ink-agenda__track` | `10`    | Number of visible hours, written by the component itself so the hour rules match the axis. Do not override. |
+
+A few more have no declaration at all, only a fallback at the point of use. The
+first two are yours to set; a component writes the others from one of its own
+attributes, so set the attribute instead.
+
+| Token                    | Read by            | Fallback | Set by                                  |
+| ------------------------ | ------------------ | -------- | --------------------------------------- |
+| `--ink-back-top-bottom`  | `<e-back-top>`     | `32px`   | You: distance from the viewport bottom  |
+| `--ink-back-top-right`   | `<e-back-top>`     | `32px`   | You: distance from the viewport's right |
+| `--ink-masonry-gap`      | `<e-masonry>`      | `16px`   | `gap` attribute                         |
+| `--ink-table-max-height` | `<e-table>`        | none     | `max-height` attribute                  |
+| `--ink-status-columns`   | `<e-status-board>` | `3`      | `columns` attribute                     |
+
+`<e-watermark>` has no token. Its strength is the `opacity` attribute, `0.18` by
+default: the one place where the library draws a partial tone, which a panel
+dithers.
 
 ## Class names
 

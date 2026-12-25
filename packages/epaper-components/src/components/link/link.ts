@@ -1,10 +1,11 @@
 import {
   boolAttr,
-  captureWrap,
   define,
   EpaperElement,
   patchAttr,
   patchBoolAttr,
+  safeUrl,
+  wrapContent,
 } from '../../core/dom';
 
 /**
@@ -21,7 +22,7 @@ const BLANK_REL = 'noopener noreferrer';
  *
  * Children are used as the link text.
  *
- * @attr {string} [href='#'] - Target URL.
+ * @attr {string} [href='#'] - Target URL. A script-capable scheme (`javascript:`, `vbscript:`, `data:`) falls back to `#`.
  * @attr {string} [target] - Browsing context for the link (`_blank`, `_self`, a frame name). @since v2.0.0
  * @attr {string} [rel] - Link relationship. When `target="_blank"` and no `rel` is authored, `noopener noreferrer` is applied automatically. @since v2.0.0
  * @attr {boolean} [external] - Marks the link as leaving the site. Sets `data-external` on the anchor for the outward marker. @since v2.0.0
@@ -39,8 +40,7 @@ export class ELink extends EpaperElement {
 
   connectedCallback() {
     if (!this._a) {
-      this._a = captureWrap(this, 'a') as HTMLAnchorElement;
-      this._a.className = 'ink-link';
+      this._a = wrapContent(this, 'a', 'ink-link') as HTMLAnchorElement;
     }
     this._render();
   }
@@ -51,7 +51,7 @@ export class ELink extends EpaperElement {
 
   private _render(): void {
     if (!this._a) return;
-    patchAttr(this._a, 'href', this.getAttribute('href') || '#');
+    patchAttr(this._a, 'href', safeUrl(this.getAttribute('href')) || '#');
     const target = this.getAttribute('target');
     patchAttr(this._a, 'target', target || null);
     // An author-set `rel` wins; failing that, only `target="_blank"` needs the

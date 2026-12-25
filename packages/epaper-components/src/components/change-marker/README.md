@@ -2,25 +2,37 @@
 
 # `<e-change-marker>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-change-marker screenshot" src="../__tests__/__screenshots__/display-changemarker-increased-chromium-linux.png" width="480" /></p>
 
 Compact value that visibly marks changes without relying on color.
+
+Numeric values receive direction and delta cues. Text values receive a
+generic changed marker. A configurable tolerance suppresses insignificant
+numeric changes.
+
+The direction words come from the locale string table, so a German board
+reads "▲ Gestiegen um 0,6 °C" instead of the English wording. Numbers are
+localized only once `precision` says how many decimals to render — without
+it the marker keeps passing the raw value through, as it always has.
+
+Since v1.1.0.
 
 > Source: [change-marker.ts](./change-marker.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `string\|number` | — | Current value. |
-| `previous` | `string\|number` | — | Previous value used for comparison. |
-| `label` | `string` | — | Caption for the value. |
-| `prefix` | `string` | — | Text before current and previous values. |
-| `suffix` | `string` | — | Text after current and previous values. |
-| `precision` | `number` | — | Decimal places for numeric values and deltas. |
-| `tolerance` | `number` | `0` | Absolute numeric change treated as unchanged. |
-| `show-previous` | `boolean` | — | Adds the previous value to the change cue. |
-| `announce` | `boolean` | — | Exposes updates as a polite live status. |
+| Attribute       | Type             | Default | Description                                                                                                                      |
+| --------------- | ---------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `value`         | `string\|number` | —       | Current value.                                                                                                                   |
+| `previous`      | `string\|number` | —       | Previous value used for comparison.                                                                                              |
+| `label`         | `string`         | —       | Caption for the value.                                                                                                           |
+| `prefix`        | `string`         | —       | Text before current and previous values.                                                                                         |
+| `suffix`        | `string`         | —       | Text after current and previous values.                                                                                          |
+| `precision`     | `number`         | —       | Decimal places for numeric values and deltas.                                                                                    |
+| `tolerance`     | `number`         | `0`     | Absolute numeric change treated as unchanged.                                                                                    |
+| `show-previous` | `boolean`        | —       | Adds the previous value to the change cue.                                                                                       |
+| `announce`      | `boolean`        | —       | Exposes updates as a polite live status.                                                                                         |
+| `locale`        | `string`         | —       | BCP-47 tag for the cue words and the number format. Falls back to the nearest `lang`, then the document language. (since v2.0.0) |
 
 ## Events
 

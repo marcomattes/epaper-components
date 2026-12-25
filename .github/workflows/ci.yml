@@ -35,6 +35,7 @@ jobs:
   quality:
     name: Quality
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     container:
@@ -66,6 +67,7 @@ jobs:
     name: Tests
     needs: quality
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     container:
@@ -110,6 +112,7 @@ jobs:
     name: Build and test
     needs: tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     container:
@@ -134,6 +137,17 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The component READMEs are generated from JSDoc and committed. They are
+      # regenerated here so an API change cannot land without its table.
+      - name: Component READMEs are up to date
+        run: |
+          npm run docs:components
+          if [ -n "$(git status --porcelain -- packages/epaper-components/src/components)" ]; then
+            git --no-pager diff -- packages/epaper-components/src/components
+            echo "::error::Component READMEs are out of date. Run 'npm run build && npm run docs:components' and commit the result."
+            exit 1
+          fi
+
       - name: Size limit
         run: npm run size
 
@@ -143,16 +157,21 @@ jobs:
       - name: SSR import check
         run: npm run test:ssr
 
+      # `Bundler` and `NodeNext` module resolution, see apps/sample-app.
       - name: Validate sample app (README claims, compiled)
         run: npm run validate:sample-app:types
 
       - name: Validate sample app (README claims, runtime)
         run: npm run validate:sample-app
 
+      - name: Build the bookstore example
+        run: npm run build:bookstore
+
   sonar:
     name: SonarQube
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Read-only, and only `contents`: the scanner reads the working tree and the
     # git history, and reports to SonarQube Cloud over its own token. Pull-request
     # decoration is written by the SonarQube Cloud GitHub App, not by this token.
@@ -242,13 +261,14 @@ jobs:
   changes:
     name: Detect changed paths
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
       website_only: ${{ steps.filter.outputs.website_only }}
     steps:
       - name: Checkout
-        if: github.event_name != 'workflow_call'
+        if: github.ref_type != 'tag'
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -257,11 +277,14 @@ jobs:
       # scripts) ships to epaper-components.dev, never to npm, and none of it
       # is exercised by the BrowserStack component matrix — so a push or pull
       # request touching only that path can skip both safely. Skipped
-      # entirely for the tag-release path (workflow_call from release.yml):
-      # a release always gets the full gate, whatever the tag touches.
+      # entirely on the tag-release path, which leaves the output empty and
+      # so runs every gate: a release is checked in full whatever it touches.
+      # The condition tests the ref because a reusable workflow sees its
+      # caller's event — `github.event_name` is `push` here, never
+      # `workflow_call`.
       - name: Determine changed paths
         id: filter
-        if: github.event_name != 'workflow_call'
+        if: github.ref_type != 'tag'
         run: |
           set -euo pipefail
 

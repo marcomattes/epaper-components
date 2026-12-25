@@ -2,21 +2,27 @@
 
 # `<e-status-board>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-status-board screenshot" src="../__tests__/__screenshots__/display-statusboard-default-chromium-linux.png" width="480" /></p>
 
 Stable KPI matrix with text-and-pattern status cues.
+
+Items are keyed so value-only updates retain each cell's DOM identity and
+keep e-paper dirty rectangles bounded to the metrics that changed.
+
+Since v1.1.0.
 
 > Source: [status-board.ts](./status-board.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `data` | `string` | — | JSON array of `{key, label, value, status?, detail?}` items. |
-| `label` | `string` | `'Status board'` | Accessible board label and optional heading. |
-| `columns` | `number` | `3` | Grid columns (1..6). |
-| `empty-text` | `string` | `'No metrics'` | Message shown for an empty data set. |
-| `hide-label` | `boolean` | — | Hides the visible board heading while retaining its accessible label. |
+| Attribute    | Type      | Default          | Description                                                                                                                 |
+| ------------ | --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `data`       | `string`  | —                | JSON array of `{key, label, value, status?, detail?}` items.                                                                |
+| `statuses`   | `string`  | —                | JSON map of extra status keys to `{symbol, label}`, merged over the built-in `ok`/`warning`/`critical`/`offline`/`neutral`. |
+| `label`      | `string`  | `'Status board'` | Accessible board label and optional heading.                                                                                |
+| `columns`    | `number`  | `3`              | Grid columns (1..6).                                                                                                        |
+| `empty-text` | `string`  | `'No metrics'`   | Message shown for an empty data set.                                                                                        |
+| `hide-label` | `boolean` | —                | Hides the visible board heading while retaining its accessible label.                                                       |
 
 ## Events
 

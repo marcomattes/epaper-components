@@ -1,5 +1,6 @@
 import {
   addCleanup,
+  adoptContent,
   boolAttr,
   define,
   EpaperElement,
@@ -9,6 +10,7 @@ import {
   runCleanups,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
+import { t } from '../../core/i18n';
 
 type Variant = 'info' | 'success' | 'warning' | 'error';
 
@@ -115,10 +117,6 @@ export class EAlert extends EpaperElement {
   }
 
   private _build(): void {
-    const action = this.querySelector<HTMLElement>('[slot="action"]');
-    if (action) action.remove();
-    const body = [...this.childNodes];
-
     const variant = this._variant();
     const heading = this.getAttribute('heading') ?? '';
 
@@ -132,24 +130,32 @@ export class EAlert extends EpaperElement {
         <div class="ink-alert__body"></div>
       </div>
       <div class="ink-alert__action"></div>
-      <button type="button" class="ink-alert__close" aria-label="Dismiss">${iconSvg('close', 16)}</button>`;
+      <button type="button" class="ink-alert__close" aria-label="${esc(t(this, 'dismiss'))}">${iconSvg('close', 16)}</button>`;
 
     this._iconEl = root.querySelector('.ink-alert__icon');
     this._headingEl = root.querySelector('.ink-alert__heading');
     this._bodyEl = root.querySelector('.ink-alert__body');
     this._closeBtn = root.querySelector('.ink-alert__close');
 
-    for (const node of body) this._bodyEl!.appendChild(node);
-
     const actionWrap = root.querySelector<HTMLElement>('.ink-alert__action')!;
-    if (action) actionWrap.appendChild(action);
-    else actionWrap.hidden = true;
+    const syncAction = (): void => {
+      actionWrap.hidden = !actionWrap.hasChildNodes();
+    };
+    adoptContent(this, () => root, {
+      root: '.ink-alert',
+      slots: ['.ink-alert__content > .ink-alert__body', '.ink-alert__action'],
+      place: (node) =>
+        (node as Element).slot === 'action' && !actionWrap.hasChildNodes()
+          ? actionWrap
+          : this._bodyEl,
+      settle: syncAction,
+    });
+    syncAction();
 
     if (this._headingEl) this._headingEl.hidden = heading === '';
     if (this._iconEl) this._iconEl.hidden = boolAttr(this, 'no-icon');
     if (this._closeBtn) this._closeBtn.hidden = !boolAttr(this, 'closable');
 
-    this.replaceChildren(root);
     this._root = root;
   }
 

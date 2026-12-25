@@ -1,4 +1,4 @@
-import { boolAttr, captureWrap, clampedNumAttr, define, EpaperElement } from '../../core/dom';
+import { boolAttr, clampedNumAttr, define, EpaperElement, wrapContent } from '../../core/dom';
 
 /**
  * @summary Page-level layout container that arranges header, sider, content and footer children.
@@ -41,7 +41,7 @@ export class ELayoutHeader extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    captureWrap(this, 'header').className = 'ink-layout__header';
+    wrapContent(this, 'header', 'ink-layout__header');
   }
 }
 define('e-layout-header', ELayoutHeader);
@@ -62,11 +62,7 @@ export class ELayoutSider extends EpaperElement {
 
   connectedCallback() {
     if (!this._aside) {
-      const aside = document.createElement('aside');
-      aside.className = 'ink-layout__sider';
-      while (this.firstChild) aside.appendChild(this.firstChild);
-      this.appendChild(aside);
-      this._aside = aside;
+      this._aside = wrapContent(this, 'aside', 'ink-layout__sider');
     }
     this._render();
   }
@@ -92,7 +88,7 @@ export class ELayoutContent extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    captureWrap(this, 'main').className = 'ink-layout__content';
+    wrapContent(this, 'main', 'ink-layout__content');
   }
 }
 define('e-layout-content', ELayoutContent);
@@ -106,7 +102,7 @@ export class ELayoutFooter extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    captureWrap(this, 'footer').className = 'ink-layout__footer';
+    wrapContent(this, 'footer', 'ink-layout__footer');
   }
 }
 define('e-layout-footer', ELayoutFooter);

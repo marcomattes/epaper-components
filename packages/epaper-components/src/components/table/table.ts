@@ -7,14 +7,17 @@ import {
   patchBoolAttr,
   patchText,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { formatDate, formatNumber, type NumberFormatOptions } from '../../core/format';
+import { reflectJson } from '../../core/json-prop';
 import { iconSvg } from '../../core/icons';
 import { label as labelOf, t } from '../../core/i18n';
 
 type CellFormat = 'number' | 'currency' | 'date';
 
-interface ColumnDef {
+/** Column definition of an `<e-table>`. */
+export interface ColumnDef {
   key: string;
   title: string;
   sortable?: boolean;
@@ -98,13 +101,14 @@ const sanitizeRows = (raw: unknown): Row[] => {
   return raw.filter(isObject) as Row[];
 };
 
-const parseJson = <T>(s: string | null, fallback: T): T => {
-  if (!s) return fallback;
-  try {
-    return JSON.parse(s) as T;
-  } catch {
-    return fallback;
-  }
+/** Whether two column lists span the same cell grid, so one can be patched into the other. */
+const sameGrid = (a: ColumnDef[], b: ColumnDef[]): boolean =>
+  a.length === b.length &&
+  a.every((col, i) => col.key === b[i].key && col.sortable === b[i].sortable);
+
+const patchAlign = (cell: HTMLTableCellElement, col: ColumnDef): void => {
+  const align = col.align ?? 'left';
+  if (cell.style.textAlign !== align) cell.style.textAlign = align;
 };
 
 type SortDir = 'asc' | 'desc' | 'none';
@@ -115,7 +119,7 @@ const SORT_ARIA: Record<SortDir, 'ascending' | 'descending' | 'none'> = {
   none: 'none',
 };
 
-const SORT_ICON: Record<SortDir, string> = { asc: 'chevU', desc: 'chevD', none: 'arrowU' };
+const SORT_ICON: Record<SortDir, string> = { asc: 'chevU', desc: 'chevD', none: 'sort' };
 
 /** Cell text for an arbitrary JSON value — objects/arrays get JSON.stringify instead of "[object Object]". */
 function cellText(v: unknown): string {
@@ -153,10 +157,19 @@ function cellNumber(v: unknown): number {
  * the row index is the key. Matched rows keep their `<tr>`, their cells are
  * patched with `patchText`/`patchAttr`, new rows are inserted, dropped rows
  * removed, and re-ordered rows moved with `insertBefore` rather than
- * recreated. Only a `columns`, `selectable` or `row-key` change — structural
- * and rare — rebuilds the table, because those alter the cell grid itself.
+ * recreated. A `columns` change that keeps the same keys in the same order — a
+ * new title, width, alignment or format — patches the cells in place too. Only
+ * a change to the set of columns, `selectable` or `row-key` — structural and
+ * rare — rebuilds the table, because those alter the cell grid itself.
  * The point is the polling case: a panel re-reading `data` every few seconds
  * repaints the cells that actually changed instead of flashing a full GC16.
+ *
+ * ### Selection
+ *
+ * `selected` and `e-select` speak row indices. With `row-key` set the selection
+ * itself belongs to the records: when `data` is re-sorted, filtered or extended,
+ * `selected` is rewritten to the indices the same records now have, without
+ * firing `e-select`. Without `row-key` the indices stay where they are.
  *
  * ### Cell status
  *
@@ -169,19 +182,20 @@ function cellNumber(v: unknown): number {
  * an XSS vector. The visual cue is supplied entirely by `components.css`
  * keyed on `[data-status]`; nothing is interpolated into the DOM as markup.
  *
- * @attr {string} columns - JSON array of column definitions: `[{key, title, sortable?, align?, width?, format?, currency?, precision?, type?}]`.
- * @attr {string} data - JSON array of row objects keyed by `column.key`.
- * @attr {string} [row-key] - Column key whose value identifies a row across `data` updates. Defaults to the row index.
+ * @attr {string} columns - JSON array of column definitions: `[{key, title, sortable?, align?, width?, format?, currency?, precision?, type?}]`. The `columns` property takes the array itself (since v2.1.0).
+ * @attr {string} data - JSON array of row objects keyed by `column.key`. The `data` property takes the array itself (since v2.1.0).
+ * @attr {string} [row-key] - Column key whose value identifies a row across `data` updates, for its DOM node and its selection. Defaults to the row index.
  * @attr {boolean} [selectable] - Renders a leading column of row checkboxes.
- * @attr {string} [selected] - Comma-separated row indices (0-based) that appear selected.
+ * @attr {string} [selected] - Comma-separated row indices (0-based) that appear selected. Reflects user selection, and follows the records when `row-key` is set.
  * @attr {string} [sort] - Current sort indicator as `key:asc` or `key:desc`. Reflects on header click.
- * @attr {string} [empty-text='No data'] - Caption for the empty state.
+ * @attr {string} [empty-text] - Caption for the empty state. Defaults to the string table's `noData` ("No data").
  * @attr {string} [caption] - Renders a semantic `<caption>` as the table's accessible name.
  * @attr {boolean} [sticky-header] - Pins the header row while the body scrolls. Needs `max-height`. CSS-only.
  * @attr {string} [max-height] - Any CSS length; makes the host scroll vertically at that height.
  *
  * @fires {CustomEvent<{key: string, direction: 'asc'|'desc'|'none'}>} e-sort - Header sort button clicked.
  * @fires {CustomEvent<{value: number[]}>} e-select - Row selection changed. `value` is the new list of selected indices.
+ * @fires {CustomEvent<{error: Error, source: 'columns' | 'data'}>} e-error - Fired when `columns` or `data` is not a JSON array. The table falls back to `[]` for it. (since v2.1.0)
  *
  * @example
  * <e-table
@@ -215,6 +229,12 @@ export class ETable extends EpaperElement {
   private _columns: ColumnDef[] = [];
   private _rows: Row[] = [];
   private _selected = new Set<number>();
+  /** Row keys behind the selection. Only maintained while `row-key` is set. */
+  private _selectedKeys = new Set<string>();
+  /** Declared indices no row exists for yet, e.g. `selected` authored before `data`. */
+  private _pendingSelected: number[] = [];
+  /** True while this component rewrites `selected` itself. */
+  private _reindexing = false;
 
   /* Cached DOM refs — null when table has not been built yet. */
   private _table: HTMLTableElement | null = null;
@@ -222,15 +242,19 @@ export class ETable extends EpaperElement {
   private _caption: HTMLTableCaptionElement | null = null;
   private _emptyRow: HTMLTableRowElement | null = null;
   private _headerCb: HTMLInputElement | null = null;
+  /** Per column: its `<th>` and the element inside it that carries the title. */
+  private _headCells: Array<{ th: HTMLTableCellElement; title: HTMLElement }> = [];
   private _sortBtns = new Map<string, HTMLButtonElement>();
   private _sortIcons = new Map<string, HTMLElement>();
   /** Live rows by row key — the identity map that makes updates surgical. */
   private _rowEntries = new Map<string, RowEntry>();
+  private _keys: string[] = [];
   private _rowEls: HTMLTableRowElement[] = [];
   private _rowCbs: HTMLInputElement[] = [];
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['columns', 'data']);
       this._wired = true;
       this._readColumns();
       this._readRows();
@@ -250,7 +274,7 @@ export class ETable extends EpaperElement {
   }
 
   attributeChangedCallback(name: string) {
-    if (!this._wired) return;
+    if (!this._wired || this._reindexing) return;
     if (name === 'sort') {
       this._patchSort();
       return;
@@ -268,43 +292,138 @@ export class ETable extends EpaperElement {
       this._patchLayout();
       return;
     }
-    if (name === 'data' || name === 'empty-text') {
+    if (name === 'data') {
       // The hot path: diff rows in place, never replace the subtree.
       this._readRows();
-      this._readSelected();
+      if (this.hasAttribute('row-key')) this._reindexSelected();
+      else this._readSelected();
       this._syncRows();
       this._patchSelected();
       return;
     }
-    // columns / selectable / row-key change the cell grid itself → rebuild.
-    this._readColumns();
-    this._readRows();
-    this._readSelected();
+    if (name === 'empty-text') {
+      if (this._emptyRow) this._syncEmptyRow(boolAttr(this, 'selectable'));
+      return;
+    }
+    if (name === 'columns') {
+      this._applyColumns();
+      return;
+    }
+    if (name === 'row-key') {
+      this._keys = this._rowKeys();
+      this._readSelected();
+    }
+    // selectable / row-key change the cell grid or the row identity → rebuild.
     this._build();
   }
 
+  /** Patch a presentation-only column change in place; rebuild for another set of columns. */
+  private _applyColumns(): void {
+    const before = this._columns;
+    this._readColumns();
+    if (sameGrid(before, this._columns)) {
+      this._patchColumns();
+      this._syncRows();
+    } else {
+      this._build();
+    }
+  }
+
+  /**
+   * Rows as objects (since v2.1.0). Assign an array or a JSON string; it is
+   * reflected to the `data` attribute. Mutating the returned array does not
+   * re-render — assign it again.
+   */
+  get data(): Row[] {
+    return this._wired ? this._rows : sanitizeRows(this._parse('data').value);
+  }
+  set data(v: Row[] | string | null | undefined) {
+    reflectJson(this, 'data', v);
+  }
+
+  /** Column definitions as objects (since v2.1.0), reflected to the `columns` attribute like {@link data}. */
+  get columns(): ColumnDef[] {
+    return this._wired ? this._columns : sanitizeColumns(this._parse('columns').value);
+  }
+  set columns(v: ColumnDef[] | string | null | undefined) {
+    reflectJson(this, 'columns', v);
+  }
+
+  /** Parse a JSON-array attribute. An absent or empty one is an empty array, not an error. */
+  private _parse(source: 'columns' | 'data'): { value: unknown; error: Error | null } {
+    try {
+      const value: unknown = JSON.parse(this.getAttribute(source) || '[]');
+      if (!Array.isArray(value)) throw new TypeError(`Expected a JSON array in "${source}".`);
+      return { value, error: null };
+    } catch (err) {
+      return { value: [], error: err as Error };
+    }
+  }
+
+  /** Report a malformed attribute, which would otherwise look like an empty table. */
+  private _load(source: 'columns' | 'data'): unknown {
+    const { value, error } = this._parse(source);
+    if (error) {
+      this.dispatchEvent(new CustomEvent('e-error', { detail: { error, source }, bubbles: true }));
+    }
+    return value;
+  }
+
   private _readColumns(): void {
-    this._columns = sanitizeColumns(parseJson(this.getAttribute('columns'), []));
+    this._columns = sanitizeColumns(this._load('columns'));
   }
 
   private _readRows(): void {
-    this._rows = sanitizeRows(parseJson(this.getAttribute('data'), []));
+    this._rows = sanitizeRows(this._load('data'));
+    this._keys = this._rowKeys();
   }
 
   private _readSelected(): void {
     const raw = this.getAttribute('selected') || '';
     const set = new Set<number>();
+    const pending: number[] = [];
     for (const part of raw.split(',')) {
       const trimmed = part.trim();
       if (trimmed === '') continue;
       const n = Number(trimmed);
-      if (Number.isInteger(n) && n >= 0 && n < this._rows.length) set.add(n);
+      if (!Number.isInteger(n) || n < 0) continue;
+      if (n < this._rows.length) set.add(n);
+      else pending.push(n);
     }
     this._selected = set;
+    this._pendingSelected = pending;
+    this._rememberKeys();
   }
 
-  private _writeSelected(): void {
-    const list = [...this._selected].sort((a, b) => a - b);
+  private _rememberKeys(): void {
+    this._selectedKeys = new Set([...this._selected].map((i) => this._keys[i]));
+  }
+
+  /**
+   * Move the selection to wherever its records are after a `data` change.
+   *
+   * A selected record missing from the new rows keeps its key, so clearing the
+   * table while it reloads does not lose the selection.
+   */
+  private _reindexSelected(): void {
+    const next = new Set<number>();
+    this._keys.forEach((key, i) => {
+      if (this._selectedKeys.has(key)) next.add(i);
+    });
+    for (const n of this._pendingSelected) {
+      if (n >= this._rows.length) continue;
+      next.add(n);
+      this._selectedKeys.add(this._keys[n]);
+    }
+    this._pendingSelected = this._pendingSelected.filter((n) => n >= this._rows.length);
+    this._selected = next;
+    this._reindexing = true;
+    this._writeSelected([...next, ...this._pendingSelected]);
+    this._reindexing = false;
+  }
+
+  private _writeSelected(indices: Iterable<number>): void {
+    const list = [...indices].sort((a, b) => a - b);
     if (list.length === 0) patchAttr(this, 'selected', null);
     else patchAttr(this, 'selected', list.join(','));
   }
@@ -355,7 +474,7 @@ export class ETable extends EpaperElement {
     }
     // Update selected attribute (triggers attributeChangedCallback → _patchSelected).
     // Do NOT call _build/_render directly to avoid double-rebuild.
-    this._writeSelected();
+    this._writeSelected(this._selected);
     this.dispatchEvent(
       new CustomEvent('e-select', {
         detail: { value: [...this._selected].sort((a, b) => a - b) },
@@ -379,7 +498,6 @@ export class ETable extends EpaperElement {
     const icon = this._sortIcons.get(key);
     if (!icon) return;
     icon.innerHTML = iconSvg(SORT_ICON[dir], 12);
-    icon.style.opacity = dir === 'none' ? '0.5' : '';
   }
 
   /** Surgical: only toggles data-selected + checkbox state on affected rows. */
@@ -449,10 +567,8 @@ export class ETable extends EpaperElement {
   ): HTMLTableCellElement {
     const th = document.createElement('th');
     th.dataset['key'] = col.key;
-    th.style.textAlign = col.align || 'left';
-    if (col.width) th.style.width = col.width;
     if (!col.sortable) {
-      th.textContent = col.title;
+      this._headCells.push({ th, title: th });
       return th;
     }
 
@@ -463,12 +579,11 @@ export class ETable extends EpaperElement {
     btn.dataset['sortKey'] = col.key;
     th.setAttribute('aria-sort', SORT_ARIA[dir]);
     const label = document.createElement('span');
-    label.textContent = col.title;
+    this._headCells.push({ th, title: label });
     btn.appendChild(label);
     const icon = document.createElement('span');
     icon.className = 'ink-table__sort-icon';
     icon.innerHTML = iconSvg(SORT_ICON[dir], 12);
-    if (dir === 'none') icon.style.opacity = '0.5';
     btn.appendChild(icon);
     th.appendChild(btn);
     this._sortBtns.set(col.key, btn);
@@ -540,12 +655,33 @@ export class ETable extends EpaperElement {
     const cells: HTMLTableCellElement[] = [];
     for (const col of this._columns) {
       const td = document.createElement('td');
-      td.style.textAlign = col.align || 'left';
-      if (col.type === 'status') td.className = 'ink-table__status';
+      ETable._patchCell(td, col);
       tr.appendChild(td);
       cells.push(td);
     }
     return { tr, cb, cells };
+  }
+
+  /** The parts of a body cell that follow its column rather than its value. */
+  private static _patchCell(td: HTMLTableCellElement, col: ColumnDef): void {
+    patchAlign(td, col);
+    const status = col.type === 'status';
+    if (td.classList.contains('ink-table__status') !== status) {
+      td.classList.toggle('ink-table__status', status);
+      if (!status) patchAttr(td, 'data-status', null);
+    }
+  }
+
+  /** Carry a column change that keeps the grid into the cells already on screen. */
+  private _patchColumns(): void {
+    this._columns.forEach((col, i) => {
+      const { th, title } = this._headCells[i];
+      patchAlign(th, col);
+      const width = col.width ?? '';
+      if (th.style.width !== width) th.style.width = width;
+      patchText(title, col.title);
+      for (const entry of this._rowEntries.values()) ETable._patchCell(entry.cells[i], col);
+    });
   }
 
   /** Surgical: patches only the cells whose rendered value actually changed. */
@@ -591,7 +727,7 @@ export class ETable extends EpaperElement {
     const tbody = this._tbody;
     if (!tbody) return;
     const selectable = boolAttr(this, 'selectable');
-    const keys = this._rowKeys();
+    const keys = this._keys;
     const live = new Set(keys);
 
     for (const [key, entry] of this._rowEntries) {
@@ -628,7 +764,7 @@ export class ETable extends EpaperElement {
     }
   }
 
-  /** Full rebuild — only for columns / selectable / row-key and first render. */
+  /** Full rebuild — only for a new set of columns, selectable, row-key and first render. */
   private _build(): void {
     const selectable = boolAttr(this, 'selectable');
     const sort = this._currentSort();
@@ -639,6 +775,7 @@ export class ETable extends EpaperElement {
     this._rowEls = [];
     this._rowCbs = [];
     this._headerCb = null;
+    this._headCells = [];
     this._caption = null;
     this._emptyRow = null;
 
@@ -661,6 +798,7 @@ export class ETable extends EpaperElement {
 
     this._table = table;
     this._tbody = tbody;
+    this._patchColumns();
     this._patchCaption();
     this._syncRows();
     this._patchSelected();

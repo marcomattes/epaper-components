@@ -1,8 +1,10 @@
-import { define, addCleanup, onGlobal, runCleanups, patchAttr } from '../../core/dom';
+import { define, addCleanup, onGlobal, runCleanups, patchAttr, randId } from '../../core/dom';
+import { describeRequired, requiredNote } from '../../core/required-note';
 import { iconSvg } from '../../core/icons';
 import type { CascaderOption } from '../../core/types';
 import { BaseFormControl } from '../../core/base-form-control';
 import { isTreeData } from '../../core/data';
+import { reflectJson } from '../../core/json-prop';
 import { t } from '../../core/i18n';
 
 /**
@@ -15,6 +17,8 @@ import { t } from '../../core/i18n';
  * @attr {string} [data='[]'] - JSON-encoded array of `{value, label, children?}` nodes. Canonical attribute, shared with `<e-tree-select>`.
  * @attr {string} [options='[]'] - Legacy alias for `data`. When both are set, `data` wins.
  * @attr {string} [value] - Comma-separated value path (e.g. `a,b,c`).
+ * @attr {string} [default-value] - Value path selected initially. Applied at mount when `value` is absent
+ *   (since v2.1.0), and restored by a form reset.
  * @attr {string} [name] - Form field name. Required to participate in `FormData`.
  * @attr {boolean} [disabled] - Disables interaction: the trigger leaves the tab flow, the column
  *   menu cannot open (and closes if it is open) and no item can be picked. Presence alone
@@ -22,6 +26,9 @@ import { t } from '../../core/i18n';
  *   Also applied by a surrounding `<fieldset disabled>`.
  * @attr {boolean} [required] - Requires a completed selection path.
  * @attr {string} [required-message] - Message reported when no required path is selected.
+ * @attr {string} [aria-label] - Accessible name, forwarded to the trigger. (since v2.1.0)
+ * @attr {string} [aria-labelledby] - Ids naming the control, forwarded like `aria-label`. (since v2.1.0)
+ * @attr {string} [aria-describedby] - Ids describing the control, forwarded to the trigger. (since v2.1.0)
  *
  * @fires {CustomEvent<{value: string[]}>} e-change - Fired when a leaf node is selected. `value` is the path of node values.
  * @fires {CustomEvent<{error: Error, source: 'data' | 'options'}>} e-error - Fired when the `data` or `options` attribute fails to parse as JSON. The internal options list falls back to `[]`.
@@ -46,10 +53,13 @@ export class ECascader extends BaseFormControl {
   private _triggerSpan!: HTMLElement;
   private _trigger!: HTMLButtonElement;
   private _menu!: HTMLElement;
+  private _note!: HTMLElement;
   private _colKeys: string[] = [];
 
   connectedCallback() {
     if (!this._built) {
+      const dflt = this.getAttribute('default-value');
+      if (dflt !== null && !this.hasAttribute('value')) this.setAttribute('value', dflt);
       this._parseOptions();
       this._path = (this.getAttribute('value') || '').split(',').filter(Boolean);
       this._value = this._path.join(',');
@@ -58,6 +68,7 @@ export class ECascader extends BaseFormControl {
       this._syncMenu();
       this._syncTrigger();
       this._syncValidity();
+      this.syncHostAria();
     }
     this._bindEvents();
     this._applyDisabled();
@@ -116,29 +127,54 @@ export class ECascader extends BaseFormControl {
       this._syncTrigger();
     } else if (name === 'required' || name === 'required-message') {
       this._syncValidity();
+      this.syncHostAria();
     }
   }
 
   private _parseOptions(): void {
+    const { options, source, error } = this._readOptions();
+    this._options = options;
+    if (error) {
+      this.dispatchEvent(new CustomEvent('e-error', { detail: { error, source }, bubbles: true }));
+    }
+  }
+
+  private _readOptions(): {
+    options: CascaderOption[];
+    source: 'data' | 'options';
+    error: Error | null;
+  } {
     const data = this.getAttribute('data');
-    const source: 'data' | 'options' = data != null ? 'data' : 'options';
+    const source = data != null ? 'data' : 'options';
     const raw = data ?? this.getAttribute('options') ?? '[]';
     try {
       const parsed: unknown = JSON.parse(raw);
       if (!isTreeData(parsed)) throw new TypeError('Expected an array of cascader options.');
-      this._options = parsed;
+      return { options: parsed, source, error: null };
     } catch (err) {
-      this._options = [];
-      this.dispatchEvent(
-        new CustomEvent('e-error', {
-          detail: {
-            error: err instanceof Error ? err : new Error(String(err)),
-            source,
-          },
-          bubbles: true,
-        }),
-      );
+      return { options: [], source, error: err instanceof Error ? err : new Error(String(err)) };
     }
+  }
+
+  /**
+   * Option tree as objects (since v2.1.0). Assign an array of
+   * `{value, label, children?}` nodes or a JSON string; it is reflected to the
+   * `data` attribute. Mutating the returned array does not re-render — assign
+   * it again.
+   */
+  get data(): CascaderOption[] {
+    return this._built ? this._options : this._readOptions().options;
+  }
+  set data(v: CascaderOption[] | string | null | undefined) {
+    reflectJson(this, 'data', v);
+  }
+
+  /** Legacy alias of `data`, reflected to the `options` attribute (since v2.1.0). `data` wins when both are set. */
+  get options(): CascaderOption[] {
+    return this.data;
+  }
+  set options(v: CascaderOption[] | string | null | undefined) {
+    reflectJson(this, 'options', v);
   }
 
   private _resolveCols(): CascaderOption[][] {
@@ -209,10 +245,15 @@ export class ECascader extends BaseFormControl {
     while (tmp.firstChild) this._trigger.appendChild(tmp.firstChild);
 
     root.appendChild(this._trigger);
+    this._note = requiredNote(randId('ink-cascader-required'));
+    root.appendChild(this._note);
 
     this._menu = document.createElement('div');
     this._menu.className = 'ink-cascader__menu';
     this._menu.hidden = true;
+    // Pressing a column's scrollbar or empty space must not move focus out of
+    // the component, which would close the menu.
+    this._menu.tabIndex = -1;
     root.appendChild(this._menu);
 
     this.replaceChildren(root);
@@ -235,12 +276,17 @@ export class ECascader extends BaseFormControl {
     onGlobal(this, document, 'mousedown', (e) => {
       if (!this._menu.hidden && !this.contains(e.target as Node)) this._closeMenu();
     });
-    onGlobal(this, document, 'keydown', (e) => {
-      if (e.key === 'Escape' && !this._menu.hidden && this.contains(document.activeElement)) {
-        this._closeMenu();
-        this._trigger.focus();
-      }
-    });
+    const onEscape = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || this._menu.hidden || !this.contains(document.activeElement)) return;
+      // Claim the key, in the capture phase so an overlay around this one does
+      // not see it either: one Escape used to close both the menu and the
+      // `<e-dialog>` it sits in.
+      e.preventDefault();
+      e.stopPropagation();
+      this._closeMenu();
+      this._trigger.focus();
+    };
+    onGlobal(this, document, 'keydown', onEscape, { capture: true });
     // Tabbing out of the component left the menu open with no way back to it:
     // the Escape handler above requires focus to still be inside.
     this.addEventListener('focusout', this._onFocusOut);
@@ -361,6 +407,8 @@ export class ECascader extends BaseFormControl {
       );
       this._menu.hidden = true;
       this._trigger.setAttribute('aria-expanded', 'false');
+      // Hiding the focused item would otherwise drop focus on `<body>`.
+      this._trigger.focus();
     } else {
       this._syncMenu();
       this._syncTrigger();
@@ -368,7 +416,7 @@ export class ECascader extends BaseFormControl {
   };
 
   private _buildCol(col: CascaderOption[], level: number): HTMLUListElement {
-    const placeholder = this.getAttribute('placeholder') || 'Select…';
+    const placeholder = this.getAttribute('placeholder') || t(this, 'selectPlaceholder');
     const ul = document.createElement('ul');
     ul.className = 'ink-cascader__col';
     ul.setAttribute('role', 'listbox');
@@ -434,7 +482,7 @@ export class ECascader extends BaseFormControl {
 
   private _syncTrigger(): void {
     const chain = this._labelChain(this._committedPath());
-    const placeholder = this.getAttribute('placeholder') || 'Select…';
+    const placeholder = this.getAttribute('placeholder') || t(this, 'selectPlaceholder');
 
     this._triggerSpan.replaceChildren();
 
@@ -472,8 +520,13 @@ export class ECascader extends BaseFormControl {
     return s;
   }
 
+  /** Speak `required` on the trigger, next to the host's own description. */
+  protected override syncHostAria(): void {
+    if (!this._built) return;
+    describeRequired(this, this._trigger, this._note, () => super.syncHostAria());
+  }
+
   private _syncValidity(): void {
-    this._trigger?.setAttribute('aria-required', String(this.hasAttribute('required')));
     this.applyRequiredValidity(!!this._value, this._trigger, t(this, 'requiredSelect'));
   }
 }

@@ -2,36 +2,46 @@
 
 # `<e-slider>`
 
-<p><img alt="e-slider screenshot" src="../__tests__/__screenshots__/inputs-slider--default.png" width="480" /></p>
+<p><img alt="e-slider screenshot" src="../__tests__/__screenshots__/inputs-slider-default-chromium-linux.png" width="480" /></p>
 
 Range slider with a wide grip, printed scale and optional tick marks.
+
+Form-associated: participates in `<form>` submission and FormData.
+
+The grip is deliberately oversized and square: a round 12px thumb is
+invisible on a 1-bit panel and unhittable through a kiosk's protective
+sheet. The current value is always printed next to the track, because a
+position alone is not readable on a display without sub-pixel rendering.
+
+Since v2.0.0.
 
 > Source: [slider.ts](./slider.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | — | Current value. Falls back to `default-value`, then to `min`. |
-| `min` | `number` | `0` | Lower bound. |
-| `max` | `number` | `100` | Upper bound. |
-| `step` | `number` | `1` | Step interval. |
-| `ticks` | `number` | — | Number of tick intervals drawn under the track (2–20). Omit for none. |
-| `label` | `string` | — | Label rendered above the track. |
-| `hint` | `string` | — | Helper text rendered below the track. |
-| `unit` | `string` | — | Unit appended to the printed value, e.g. `°C`. |
-| `hide-value` | `boolean` | — | Hides the printed value readout. |
-| `hide-scale` | `boolean` | — | Hides the min/max end labels. |
-| `disabled` | `boolean` | — | Disables interaction. Presence alone disables. |
-| `default-value` | `number` | — | Value restored by a form reset. |
-| `name` | `string` | — | Form field name. Required to participate in `FormData`. |
+| Attribute       | Type      | Default | Description                                                                      |
+| --------------- | --------- | ------- | -------------------------------------------------------------------------------- |
+| `value`         | `number`  | —       | Current value. Falls back to `default-value`, then to `min`.                     |
+| `min`           | `number`  | `0`     | Lower bound.                                                                     |
+| `max`           | `number`  | `100`   | Upper bound.                                                                     |
+| `step`          | `number`  | `1`     | Step interval, counted from `min`. Values off the grid snap to the nearest step. |
+| `ticks`         | `number`  | —       | Number of tick intervals drawn under the track (2–20). Omit for none.            |
+| `label`         | `string`  | —       | Label rendered above the track.                                                  |
+| `hint`          | `string`  | —       | Helper text rendered below the track.                                            |
+| `unit`          | `string`  | —       | Unit appended to the printed value, e.g. `°C`.                                   |
+| `hide-value`    | `boolean` | —       | Hides the printed value readout.                                                 |
+| `hide-scale`    | `boolean` | —       | Hides the min/max end labels.                                                    |
+| `aria-label`    | —         | —       |                                                                                  |
+| `disabled`      | `boolean` | —       | Disables interaction. Presence alone disables.                                   |
+| `default-value` | `number`  | —       | Value restored by a form reset.                                                  |
+| `name`          | `string`  | —       | Form field name. Required to participate in `FormData`.                          |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `type` | `CustomEvent` |  |
-| `e-input` | `CustomEvent<{value: number}>` | Fired continuously while dragging. |
+| Event      | Detail                         | Description                        |
+| ---------- | ------------------------------ | ---------------------------------- |
+| `type`     | `CustomEvent`                  |                                    |
+| `e-input`  | `CustomEvent<{value: number}>` | Fired continuously while dragging. |
 | `e-change` | `CustomEvent<{value: number}>` | Fired when the value is committed. |
 
 ## Slots
@@ -40,6 +50,6 @@ _None._
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | no |  |
+| Property | Type     | Read-only | Description |
+| -------- | -------- | --------- | ----------- |
+| `value`  | `number` | no        |             |

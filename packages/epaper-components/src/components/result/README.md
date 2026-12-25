@@ -2,22 +2,24 @@
 
 # `<e-result>`
 
-<p><img alt="e-result screenshot" src="../__tests__/__screenshots__/display-result--error.png" width="480" /></p>
+<p><img alt="e-result screenshot" src="../__tests__/__screenshots__/display-result-error-chromium-linux.png" width="480" /></p>
 
 Status page block (success / error / 404 / info / warning).
 
 Use as the body of a confirmation page or an error fallback. Composes an
 icon, a large title, optional description and a slotted action area.
 
+Since v1.0.1.
+
 > Source: [result.ts](./result.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `status` | `'success'\|'error'\|'warning'\|'info'\|'404'` | `'info'` | Status preset; controls the icon. |
-| `title` | `string` | — | Headline. |
-| `description` | `string` | — | Supporting text. |
+| Attribute     | Type                                           | Default  | Description                       |
+| ------------- | ---------------------------------------------- | -------- | --------------------------------- |
+| `status`      | `'success'\|'error'\|'warning'\|'info'\|'404'` | `'info'` | Status preset; controls the icon. |
+| `title`       | `string`                                       | —        | Headline.                         |
+| `description` | `string`                                       | —        | Supporting text.                  |
 
 ## Events
 
@@ -25,6 +27,6 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot     | Description                                     |
+| -------- | ----------------------------------------------- |
 | `action` | Trailing action area (e.g. one or two buttons). |

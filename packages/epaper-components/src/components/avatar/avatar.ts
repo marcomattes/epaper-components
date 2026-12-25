@@ -3,6 +3,7 @@ import {
   define,
   EpaperElement,
   intAttr,
+  keepOutput,
   observeItems,
   patchAttr,
   patchClassModifier,
@@ -33,7 +34,7 @@ export class EAvatar extends EpaperElement {
       const wrap = document.createElement('span');
       wrap.classList.add('ink-avatar');
       wrap.setAttribute('role', 'img');
-      this.appendChild(wrap);
+      keepOutput(this, wrap, '.ink-avatar');
       this._wrap = wrap;
     }
     this._render();
@@ -125,7 +126,6 @@ export class EAvatarGroup extends EpaperElement {
       const group = document.createElement('div');
       group.className = 'ink-avatar-group';
       this._group = group;
-      this.appendChild(group);
     }
     this._sync();
     observeItems(this, this._sync, {
@@ -155,6 +155,7 @@ export class EAvatarGroup extends EpaperElement {
   private readonly _sync = (): void => {
     const group = this._group;
     if (!group) return;
+    keepOutput(this, group, '.ink-avatar-group');
     const data = this._items();
     const max = Math.max(0, Math.min(data.length, intAttr(this, 'max', 4)));
     const size = clampedNumAttr(this, 'size', 36, 8, 512);

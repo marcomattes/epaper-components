@@ -1,7 +1,9 @@
 import {
   addCleanup,
+  adoptContent,
   boolAttr,
   define,
+  dropNode,
   EpaperElement,
   esc,
   onGlobal,
@@ -34,16 +36,11 @@ class Popup {
     private readonly host: HTMLElement,
     opts: { rootClass: string; panelClass: string; role: 'dialog' | 'alertdialog' },
   ) {
-    const trigger =
-      host.querySelector<HTMLElement>('[slot="trigger"]') ?? Popup._defaultTrigger(host);
-    trigger.remove();
-
     this.root = document.createElement('div');
     this.root.className = opts.rootClass;
 
     this._triggerWrap = document.createElement('span');
     this._triggerWrap.dataset['trigger'] = '';
-    this._triggerWrap.appendChild(trigger);
 
     this.panel = document.createElement('div');
     this.panel.id = randId(opts.panelClass);
@@ -54,10 +51,36 @@ class Popup {
     this.root.append(this._triggerWrap, this.panel);
   }
 
-  private static _defaultTrigger(host: HTMLElement): HTMLElement {
-    const btn = document.createElement('e-button');
-    btn.textContent = t(host, 'openTrigger');
-    return btn;
+  /**
+   * Take over the host's children: the trigger, and `body` for the rest, which
+   * is dropped when there is none. `label` names the panel, see {@link describe}.
+   */
+  adopt(body: HTMLElement | null, label: () => string): void {
+    const { root, panel, host } = this;
+    const wrap = this._triggerWrap;
+    const settle = (): void => {
+      const authored = wrap.querySelector(':scope > [slot]');
+      if (authored) {
+        // It may have arrived after the default one was rendered.
+        authored.nextElementSibling?.remove();
+      } else if (!wrap.firstElementChild) {
+        const btn = document.createElement('e-button');
+        btn.textContent = t(host, 'openTrigger');
+        wrap.appendChild(btn);
+      }
+      this.describe(label());
+    };
+    adoptContent(host, () => root, {
+      root: `.${root.className}`,
+      slots: ['[data-trigger]', `.${panel.className} > .ink-popover__body`],
+      own: (el) => el.matches('[data-trigger] > :not([slot])'),
+      place: (node) => {
+        if ((node as Element).slot !== 'trigger') return body ?? dropNode(node);
+        return wrap.querySelector(':scope > [slot]') ? dropNode(node) : wrap;
+      },
+      settle,
+    });
+    settle();
   }
 
   /** The focusable control inside the trigger slot, if there is one. */
@@ -224,9 +247,6 @@ export class EPopover extends EpaperElement {
   }
 
   private _build(): void {
-    const content = [...this.childNodes].filter(
-      (n) => !(n instanceof Element && n.getAttribute('slot') === 'trigger'),
-    );
     const heading = this.getAttribute('heading') ?? '';
 
     const popup = new Popup(this, {
@@ -239,13 +259,10 @@ export class EPopover extends EpaperElement {
     const headingEl = popup.panel.querySelector<HTMLElement>('.ink-popover__heading')!;
     headingEl.hidden = heading === '';
     const body = popup.panel.querySelector<HTMLElement>('.ink-popover__body')!;
-    for (const node of content) body.appendChild(node);
-
-    this.replaceChildren(popup.root);
+    popup.adopt(body, () => this.getAttribute('heading') ?? '');
     this._popup = popup;
     this._headingEl = headingEl;
     this._syncPlacement();
-    popup.describe(heading);
   }
 
   private _syncPlacement(): void {
@@ -381,13 +398,12 @@ export class EPopconfirm extends EpaperElement {
         <e-button data-action="confirm" variant="primary"><span class="ink-popconfirm__confirm">${esc(confirmLabel)}</span></e-button>
       </div>`;
 
-    this.replaceChildren(popup.root);
+    popup.adopt(null, () => this.getAttribute('message') ?? '');
     this._popup = popup;
     this._messageEl = popup.panel.querySelector('.ink-popconfirm__message');
     this._cancelBtn = popup.panel.querySelector('.ink-popconfirm__cancel');
     this._confirmBtn = popup.panel.querySelector('.ink-popconfirm__confirm');
     this._syncPlacement();
-    popup.describe(message);
   }
 
   private _syncPlacement(): void {

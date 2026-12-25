@@ -4,6 +4,7 @@ import {
   define,
   EpaperElement,
   intAttr,
+  keepOutput,
   observeItems,
   patchText,
   runCleanups,
@@ -63,7 +64,6 @@ export class EDescriptionList extends EpaperElement {
       const dl = document.createElement('dl');
       this._dl = dl;
       this._applyAttrs();
-      this.appendChild(dl);
     }
     this._sync();
     observeItems(this, this._sync, {
@@ -110,6 +110,7 @@ export class EDescriptionList extends EpaperElement {
   private readonly _sync = (): void => {
     const dl = this._dl;
     if (!dl) return;
+    keepOutput(this, dl, '.ink-desc-list');
     const items = this._items();
 
     for (const stale of this._keys) {

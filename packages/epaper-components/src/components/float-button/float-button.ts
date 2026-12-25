@@ -1,4 +1,11 @@
-import { define, EpaperElement, observeItems, patchAttr, runCleanups } from '../../core/dom';
+import {
+  define,
+  EpaperElement,
+  keepOutput,
+  observeItems,
+  patchAttr,
+  runCleanups,
+} from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 
 /**
@@ -109,6 +116,8 @@ export class EFloatButtonGroup extends BuildOnce {
   }
 
   protected override _connected(): void {
+    // Also on a re-connect: nothing observed the items while detached.
+    this._sync();
     // The items are read from the light DOM, so they have to stay watched:
     // reading them once at connect froze the group, and a host adding an
     // action later had to re-mount the whole element to see it.
@@ -125,13 +134,14 @@ export class EFloatButtonGroup extends BuildOnce {
   /** Authored items, excluding anything inside the rendered group. */
   private _items(): HTMLElement[] {
     return [...this.querySelectorAll<HTMLElement>('e-fab-item')].filter(
-      (item) => !this._group?.contains(item),
+      (item) => item.closest('e-float-button-group') === this && !this._group?.contains(item),
     );
   }
 
   private readonly _sync = (): void => {
     const group = this._group;
     if (!group) return;
+    keepOutput(this, group, '.ink-fab-group');
     const items = this._items();
     const buttons = [...group.querySelectorAll<HTMLButtonElement>('button')];
 
@@ -165,8 +175,6 @@ export class EFloatButtonGroup extends BuildOnce {
     group.className = 'ink-fab-group' + (horiz ? ' ink-fab-group--horizontal' : '');
 
     this._group = group;
-    this.appendChild(group);
-    this._sync();
     group.addEventListener('click', (event) => {
       const button = (event.target as Element).closest<HTMLButtonElement>('button[data-index]');
       if (!button) return;

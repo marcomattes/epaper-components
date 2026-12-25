@@ -2,25 +2,28 @@
 
 # `<e-toggle>`
 
-<p><img alt="e-toggle screenshot" src="../__tests__/__screenshots__/inputs-toggle--allstates.png" width="480" /></p>
+<p><img alt="e-toggle screenshot" src="../__tests__/__screenshots__/inputs-toggle-allstates-chromium-linux.png" width="480" /></p>
 
 On/off switch with an optional inline label and ON/OFF state pill.
 
 Form-associated: submits its `value` (defaults to `"on"`) when checked.
 
+Since v1.0.1.
+
 > Source: [toggle.ts](./toggle.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default | Description                                                         |
-| ------------------ | --------- | ------- | ------------------------------------------------------------------- |
-| `checked`          | `boolean` | —       | Whether the switch is on. Reflected to the attribute on user input. |
-| `label`            | `string`  | —       | Inline text label rendered next to the switch.                      |
-| `disabled`         | `boolean` | —       | Disables interaction.                                               |
-| `value`            | `string`  | `'on'`  | Submitted value when checked.                                       |
-| `required`         | `boolean` | —       | Requires the switch to be on.                                       |
-| `required-message` | `string`  | —       | Message reported when the required switch is off.                   |
-| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.             |
+| Attribute          | Type      | Default | Description                                                                                                                        |
+| ------------------ | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `checked`          | `boolean` | —       | Whether the switch is on. Reflected to the attribute on user input.                                                                |
+| `label`            | `string`  | —       | Inline text label rendered next to the switch.                                                                                     |
+| `disabled`         | `boolean` | —       | Disables interaction. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. |
+| `value`            | `string`  | `'on'`  | Submitted value when checked.                                                                                                      |
+| `required`         | `boolean` | —       | Requires the switch to be on.                                                                                                      |
+| `required-message` | `string`  | —       | Message reported when the required switch is off.                                                                                  |
+| `name`             | `string`  | —       | Form field name. Required to participate in `FormData`.                                                                            |
+| `default-checked`  | `boolean` | —       | Initial state used when `checked` is not set, and the state restored by a form reset.                                              |
 
 ## Events
 

@@ -25,6 +25,11 @@
   --ink-control-h-md: 48px;
   --ink-control-h-lg: 52px;
   --ink-hatch-disabled: repeating-linear-gradient(45deg, var(--ink-fg) 0 2px, transparent 2px 5px);
+  --ink-hatch-disabled-inverted: repeating-linear-gradient(
+    45deg,
+    var(--ink-bg) 0 2px,
+    transparent 2px 5px
+  );
   --ink-hatch-error: repeating-linear-gradient(135deg, var(--ink-fg) 0 2px, transparent 2px 6px);
   --ink-hatch-cover: repeating-linear-gradient(45deg, var(--ink-bg) 0 2px, var(--ink-fg) 2px 5px);
 }

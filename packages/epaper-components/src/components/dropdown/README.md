@@ -2,26 +2,47 @@
 
 # `<e-dropdown>`
 
-<p><img alt="e-dropdown screenshot" src="../__tests__/__screenshots__/navigation-dropdown--alignright.png" width="480" /></p>
+<p><img alt="e-dropdown screenshot" src="../__tests__/__screenshots__/navigation-dropdown-alignright-chromium-linux.png" width="480" /></p>
 
 Trigger-driven menu with items, headers and dividers.
+
+Since v1.0.1.
 
 > Source: [dropdown.ts](./dropdown.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `align` | `'left'\|'right'` | `'left'` | Menu alignment relative to the trigger. |
+| Attribute | Type              | Default  | Description                             |
+| --------- | ----------------- | -------- | --------------------------------------- |
+| `align`   | `'left'\|'right'` | `'left'` | Menu alignment relative to the trigger. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                         | Description                                                                                            |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `e-select` | `CustomEvent<{index: number}>` | Fired when a non-disabled item is activated. `index` is the index of the item among activatable items. |
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot      | Description                                              |
+| --------- | -------------------------------------------------------- |
 | `trigger` | Element that opens the menu (typically an `<e-button>`). |
+
+## `<e-dropdown-item>`
+
+Single entry inside an `<e-dropdown>` menu.
+
+Acts as a data carrier; the parent renders the actual menu row.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute  | Type      | Default | Description                                             |
+| ---------- | --------- | ------- | ------------------------------------------------------- |
+| `divider`  | `boolean` | —       | Render a horizontal separator instead of an item.       |
+| `header`   | `string`  | —       | Render a non-interactive section header with this text. |
+| `icon`     | `string`  | —       | Icon name displayed before the label.                   |
+| `label`    | `string`  | —       | Visible label text.                                     |
+| `shortcut` | `string`  | —       | Optional shortcut hint shown trailing.                  |
+| `disabled` | `boolean` | —       | Disables interaction for this entry.                    |

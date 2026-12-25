@@ -1,7 +1,9 @@
 import {
   addCleanup,
+  boolAttr,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   onGlobal,
   patchText,
@@ -47,8 +49,10 @@ export class EDropdown extends EpaperElement {
   connectedCallback() {
     if (!this._wired) {
       this._wired = true;
-      const trigger = this.querySelector<HTMLElement>('[slot="trigger"]') ?? this._defaultTrigger();
-      this._build(trigger);
+      this._build();
+    } else {
+      // Nothing observed the items while the host was detached.
+      this._sync();
     }
     // The items are authored as `<e-dropdown-item>` children and stay there,
     // hidden, as the source of truth. Reading them once at connect froze the
@@ -63,7 +67,11 @@ export class EDropdown extends EpaperElement {
     this._trigger!.addEventListener('keydown', this._onTriggerKeydown);
     this._menu!.addEventListener('click', this._onMenuClick);
     this._menu!.addEventListener('keydown', this._onMenuKeydown);
+    this.addEventListener('focusout', this._onFocusOut);
+    this.addEventListener('keydown', this._onEscape);
     addCleanup(this, () => {
+      this.removeEventListener('focusout', this._onFocusOut);
+      this.removeEventListener('keydown', this._onEscape);
       this._trigger?.removeEventListener('click', this._onTriggerClick);
       this._trigger?.removeEventListener('keydown', this._onTriggerKeydown);
       this._menu?.removeEventListener('click', this._onMenuClick);
@@ -72,13 +80,31 @@ export class EDropdown extends EpaperElement {
     onGlobal(this, document, 'mousedown', (e) => {
       if (!this.contains(e.target as Node)) this._setOpen(false);
     });
-    onGlobal(this, document, 'keydown', (e) => {
-      if (e.key === 'Escape' && !this._menu!.hidden) {
-        this._setOpen(false);
-        this._triggerControl()?.focus();
-      }
-    });
+    onGlobal(this, document, 'keydown', this._onEscape);
   }
+
+  /**
+   * Close on Escape and claim the key, so an `<e-dialog>` or `<e-popover>`
+   * around the menu stays open: one press dismisses one layer. Bound on the
+   * host as well as on the document, because an overlay further out listens on
+   * the document too and could otherwise see the key first.
+   */
+  private readonly _onEscape = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || e.defaultPrevented || this._menu!.hidden) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this._setOpen(false);
+    this._triggerControl()?.focus();
+  };
+
+  /**
+   * Close once focus has moved on to something else, as when tabbing past the
+   * last item. No `relatedTarget` means focus went nowhere — a press on a menu
+   * header, or the window losing focus — which is not leaving.
+   */
+  private readonly _onFocusOut = (e: FocusEvent): void => {
+    if (e.relatedTarget && !this.contains(e.relatedTarget as Node)) this._setOpen(false);
+  };
 
   private _defaultTrigger(): HTMLElement {
     const trigger = document.createElement('e-button');
@@ -86,12 +112,11 @@ export class EDropdown extends EpaperElement {
     return trigger;
   }
 
-  private _build(trigger: HTMLElement): void {
+  private _build(): void {
     const root = document.createElement('div');
     root.className = 'ink-dropdown';
     const triggerWrap = document.createElement('span');
     triggerWrap.dataset['trigger'] = '';
-    triggerWrap.appendChild(trigger);
 
     const menu = document.createElement('div');
     menu.id = randId('ink-dropdown-menu');
@@ -104,32 +129,45 @@ export class EDropdown extends EpaperElement {
     menu.hidden = true;
 
     root.append(triggerWrap, menu);
-    this.appendChild(root);
     this._root = root;
     this._trigger = triggerWrap;
     this._menu = menu;
     this._sync();
+  }
+
+  /** Render the authored trigger, whenever it arrives, or a default one. */
+  private _syncTrigger(): void {
+    const wrap = this._trigger!;
+    const authored = this.querySelector<HTMLElement>(':scope > [slot="trigger"]');
+    if (!authored && wrap.firstElementChild) return;
+    wrap.replaceChildren(authored ?? this._defaultTrigger());
     const control = this._triggerControl();
     control?.setAttribute('aria-haspopup', 'menu');
-    control?.setAttribute('aria-expanded', 'false');
-    control?.setAttribute('aria-controls', menu.id);
+    control?.setAttribute('aria-expanded', String(!this._menu!.hidden));
+    control?.setAttribute('aria-controls', this._menu!.id);
   }
+
+  /** Take the authored trigger back out of the output of a previous instance. */
+  private readonly _salvage = (stale: Element): void => {
+    const trigger = stale.querySelector(':scope > [data-trigger] > [slot="trigger"]');
+    if (trigger) this.appendChild(trigger);
+  };
 
   /** Authored items, excluding anything inside the rendered output. */
   private _items(): HTMLElement[] {
     return [...this.querySelectorAll<HTMLElement>('e-dropdown-item')].filter(
-      (item) => !this._root?.contains(item),
+      (item) => item.closest('e-dropdown') === this && !this._root?.contains(item),
     );
   }
 
   private _read(item: HTMLElement): DropdownItemDef {
-    if (item.hasAttribute('divider')) return { divider: true as const };
+    if (boolAttr(item, 'divider')) return { divider: true as const };
     if (item.hasAttribute('header')) return { header: item.getAttribute('header') ?? '' };
     return {
       icon: item.getAttribute('icon'),
       label: item.getAttribute('label') ?? '',
       shortcut: item.getAttribute('shortcut'),
-      disabled: item.hasAttribute('disabled'),
+      disabled: boolAttr(item, 'disabled'),
     };
   }
 
@@ -142,6 +180,8 @@ export class EDropdown extends EpaperElement {
   private readonly _sync = (): void => {
     const menu = this._menu;
     if (!menu) return;
+    keepOutput(this, this._root!, '.ink-dropdown', { take: this._salvage, sync: this._sync });
+    this._syncTrigger();
     const items = this._items();
     const rows = [...menu.children] as HTMLElement[];
 

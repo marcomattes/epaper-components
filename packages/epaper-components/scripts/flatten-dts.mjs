@@ -8,8 +8,15 @@
 // this step moves each declaration file up a level, rewrites the import
 // specifiers that assumed the nested location, and removes the now-empty
 // folder.
+//
+// It then gives every relative specifier its file extension. The sources use
+// `moduleResolution: Bundler` and import without one, and `tsc` copies the
+// specifier into the declaration as written. A consumer on `nodenext` or
+// `node16` cannot resolve that, and with `skipLibCheck: true` TypeScript does
+// not report it: the affected types silently become `any`.
 import { readdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
+import process from 'node:process';
 
 const distDir = resolve('dist');
 const componentsDir = resolve(distDir, 'components');
@@ -46,3 +53,48 @@ if (existsSync(componentsDir)) {
 
   console.log(`[flatten-dts] Flattened ${names.length} component declaration file(s).`);
 }
+
+/** `from './x'`, `import './x'` and `import('./x')`, relative specifiers only. */
+const RELATIVE_SPECIFIER_RE = /(\bfrom\s+|\bimport\s+|\bimport\()(['"])(\.\.?\/[^'"]+)\2/g;
+
+/** The specifier with the extension Node's ESM resolution needs, or null. */
+function withExtension(fileDir, specifier) {
+  const target = resolve(fileDir, specifier);
+  if (specifier.endsWith('.js')) {
+    return existsSync(target.replace(/\.js$/, '.d.ts')) ? specifier : null;
+  }
+  if (existsSync(`${target}.d.ts`)) return `${specifier}.js`;
+  if (existsSync(resolve(target, 'index.d.ts'))) return `${specifier}/index.js`;
+  return null;
+}
+
+const unresolved = [];
+let rewritten = 0;
+const declarations = readdirSync(distDir, { recursive: true })
+  .filter((file) => file.endsWith('.d.ts'))
+  .map((file) => resolve(distDir, file));
+
+for (const file of declarations) {
+  const before = readFileSync(file, 'utf8');
+  const after = before.replace(RELATIVE_SPECIFIER_RE, (match, keyword, quote, specifier) => {
+    const next = withExtension(dirname(file), specifier);
+    if (next === null) {
+      unresolved.push(`${relative(distDir, file)}: ${specifier}`);
+      return match;
+    }
+    return `${keyword}${quote}${next}${quote}`;
+  });
+  if (after !== before) {
+    writeFileSync(file, after, 'utf8');
+    rewritten++;
+  }
+}
+
+// Failing here is deliberate: a specifier that resolves to nothing would ship
+// as an `any`, and no other build step looks at it.
+if (unresolved.length > 0) {
+  console.error('[flatten-dts] Relative imports without a declaration file:');
+  for (const entry of unresolved) console.error(`  ${entry}`);
+  process.exit(1);
+}
+console.log(`[flatten-dts] Added file extensions in ${rewritten} declaration file(s).`);

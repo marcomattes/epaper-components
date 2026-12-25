@@ -7,13 +7,15 @@ import {
   patchBoolAttr,
   patchText,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import { formatDate, monthLabel, weekdayLabels } from '../../core/format';
 import { t } from '../../core/i18n';
-import { parseYMD, ymd } from '../../core/date';
+import { daysInMonth, makeDate, parseYMD, ymd } from '../../core/date';
 import type { CalendarEvent } from '../../core/types';
 import { isCalendarEvents } from '../../core/data';
+import { reflectJson } from '../../core/json-prop';
 
 const DAYS_PER_WEEK = 7;
 const CELL_COUNT = 42;
@@ -27,10 +29,10 @@ const CELL_COUNT = 42;
  * a European wall calendar. Weekday and month names come from `Intl` for the
  * resolved locale.
  *
- * @attr {string} [value] - Currently selected day in `YYYY-MM-DD` format.
+ * @attr {string} [value] - Currently selected day in `YYYY-MM-DD` format. Writing it moves the visible month to that day.
  * @attr {string} [events='[]'] - JSON-encoded array of `{date, title}` event objects.
  * @attr {number} [week-start=0] - First column's weekday: 0 = Sunday, 1 = Monday. (since v2.0.0)
- * @attr {string} [eyebrow='CALENDAR · {year}'] - Template above the month name. `{month}` inserts the short localized month, `{year}` the year. (since v2.0.0)
+ * @attr {string} [eyebrow='CALENDAR · {year}'] - Template above the month name. `{month}` inserts the short localized month, `{year}` the year. The default is localized. (since v2.0.0)
  * @attr {string} [locale] - BCP-47 tag for the weekday, month and day-cell names. Falls back to the nearest `lang`, then the document language. (since v2.0.0)
  *
  * @fires {CustomEvent<{value: string}>} e-change - Fired when the user picks a day. `value` is `YYYY-MM-DD`.
@@ -54,6 +56,7 @@ export class ECalendar extends EpaperElement {
   /* DOM references */
   private _titleEyebrow: HTMLElement | null = null;
   private _titleEl: HTMLElement | null = null;
+  private readonly _navBtns: HTMLButtonElement[] = [];
   private _dowEls: HTMLElement[] = [];
   private _cells: HTMLButtonElement[] = [];
   private _dayNums: HTMLElement[] = [];
@@ -61,14 +64,12 @@ export class ECalendar extends EpaperElement {
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['events']);
       this._wired = true;
-      const rawValue = this.getAttribute('value') || '';
-      this._value = parseYMD(rawValue) ? rawValue : '';
-      this._parseEvents();
-
       const today = new Date();
-      const initial = parseYMD(this._value) || today;
-      this._view = { y: initial.getFullYear(), m: initial.getMonth() };
+      this._view = { y: today.getFullYear(), m: today.getMonth() };
+      this._readValue();
+      this._parseEvents();
 
       this._build();
       this._patchGrid();
@@ -89,10 +90,32 @@ export class ECalendar extends EpaperElement {
     if (name === 'events') {
       this._parseEvents();
     } else if (name === 'value') {
-      const rawValue = this.getAttribute('value') || '';
-      this._value = parseYMD(rawValue) ? rawValue : '';
+      this._readValue();
     }
     this._patchGrid();
+  }
+
+  /**
+   * Read `value` and bring its month into view, so a selection set by the host
+   * is on screen. An absent or malformed value leaves the view where it is.
+   */
+  private _readValue(): void {
+    const raw = this.getAttribute('value') || '';
+    const parsed = parseYMD(raw);
+    this._value = parsed ? raw : '';
+    if (parsed) this._view = { y: parsed.getFullYear(), m: parsed.getMonth() };
+  }
+
+  /**
+   * Events as objects (since v2.1.0). Assign an array of `{date, title}`
+   * events or a JSON string; it is reflected to the `events` attribute.
+   * Mutating the returned array does not re-render — assign it again.
+   */
+  get events(): CalendarEvent[] {
+    return this._wired ? this._events : this._readEvents().events;
+  }
+  set events(v: CalendarEvent[] | string | null | undefined) {
+    reflectJson(this, 'events', v);
   }
 
   /** First column's weekday, 0 = Sunday. */
@@ -100,26 +123,27 @@ export class ECalendar extends EpaperElement {
     return Math.max(0, Math.min(6, intAttr(this, 'week-start', 0)));
   }
 
-  private _parseEvents(): void {
+  private _readEvents(): { events: CalendarEvent[]; error: Error | null } {
     try {
       const parsed: unknown = JSON.parse(this.getAttribute('events') || '[]');
       if (!isCalendarEvents(parsed)) {
         throw new TypeError('Expected an array of {date, title} calendar events.');
       }
-      this._events = parsed;
+      return { events: parsed, error: null };
     } catch (err) {
-      this._events = [];
+      return { events: [], error: err instanceof Error ? err : new Error(String(err)) };
+    }
+  }
+
+  private _parseEvents(): void {
+    const { events, error } = this._readEvents();
+    this._events = events;
+    if (error) {
       // Reported, not swallowed: `<e-cascader>` and `<e-tree-select>` already
       // announce a malformed data attribute, and a calendar that renders an
       // empty month because of a typo is the hardest kind of bug to see.
       this.dispatchEvent(
-        new CustomEvent('e-error', {
-          detail: {
-            error: err instanceof Error ? err : new Error(String(err)),
-            source: 'events',
-          },
-          bubbles: true,
-        }),
+        new CustomEvent('e-error', { detail: { error, source: 'events' }, bubbles: true }),
       );
     }
     this._eventMap.clear();
@@ -141,25 +165,15 @@ export class ECalendar extends EpaperElement {
 
     const stepBtn = target.closest<HTMLElement>('[data-step]');
     if (stepBtn) {
-      const dl = Number(stepBtn.dataset['step']);
-      let m = this._view.m + dl;
-      let y = this._view.y;
-      if (m < 0) {
-        m = 11;
-        y -= 1;
-      }
-      if (m > 11) {
-        m = 0;
-        y += 1;
-      }
-      this._setView(y, m);
+      const first = makeDate(this._view.y, this._view.m + Number(stepBtn.dataset['step']), 1);
+      this._setView(first.getFullYear(), first.getMonth());
       return;
     }
 
     const cell = target.closest<HTMLButtonElement>('button.ink-calendar__cell');
     if (cell && !cell.disabled) {
       const d = Number(cell.dataset['day']);
-      const value = ymd(new Date(this._view.y, this._view.m, d));
+      const value = ymd(makeDate(this._view.y, this._view.m, d));
       this.setAttribute('value', value);
       this.dispatchEvent(new CustomEvent('e-change', { detail: { value }, bubbles: true }));
     }
@@ -186,14 +200,19 @@ export class ECalendar extends EpaperElement {
       const weekday = cellIndex % 7;
       delta = e.key === 'Home' ? -weekday : 6 - weekday;
     }
-    const target = new Date(this._view.y, this._view.m, day + delta);
+    const target = makeDate(this._view.y, this._view.m, day + delta);
     this._setView(target.getFullYear(), target.getMonth());
     const next = this._cells.find(
       (candidate) => !candidate.disabled && Number(candidate.dataset['day']) === target.getDate(),
     );
-    for (const candidate of this._cells) candidate.tabIndex = candidate === next ? 0 : -1;
+    this._setTabStop(next);
     next?.focus();
   };
+
+  /** Make `target` the grid's single tab stop. */
+  private _setTabStop(target: HTMLButtonElement | undefined): void {
+    for (const cell of this._cells) patchAttr(cell, 'tabindex', cell === target ? '0' : '-1');
+  }
 
   /**
    * Moves the visible month, repaints, and only then announces the change —
@@ -228,7 +247,6 @@ export class ECalendar extends EpaperElement {
     prevBtn.type = 'button';
     prevBtn.className = 'ink-icon-btn ink-icon-btn--lg';
     prevBtn.dataset['step'] = '-1';
-    prevBtn.setAttribute('aria-label', t(this, 'previousMonth'));
     const prevIcon = this._svgEl(iconSvg('chevL', 16));
     if (prevIcon) prevBtn.appendChild(prevIcon);
     head.appendChild(prevBtn);
@@ -249,10 +267,10 @@ export class ECalendar extends EpaperElement {
     nextBtn.type = 'button';
     nextBtn.className = 'ink-icon-btn ink-icon-btn--lg';
     nextBtn.dataset['step'] = '1';
-    nextBtn.setAttribute('aria-label', t(this, 'nextMonth'));
     const nextIcon = this._svgEl(iconSvg('chevR', 16));
     if (nextIcon) nextBtn.appendChild(nextIcon);
     head.appendChild(nextBtn);
+    this._navBtns.push(prevBtn, nextBtn);
     root.appendChild(head);
 
     /* Grid */
@@ -309,13 +327,11 @@ export class ECalendar extends EpaperElement {
   }
 
   /**
-   * Eyebrow text above the month name. The default keeps the wording the
-   * component shipped with; a template replaces it wholesale so a German
-   * board can read "KALENDER · 2026" without a fork.
+   * Eyebrow text above the month name. The default comes from the string
+   * table; an `eyebrow` template replaces it wholesale.
    */
   private _eyebrow(y: number, m: number): string {
-    const template = this.getAttribute('eyebrow');
-    if (template == null) return `CALENDAR · ${y}`;
+    const template = this.getAttribute('eyebrow') ?? t(this, 'calendarEyebrow');
     return template
       .replaceAll('{month}', monthLabel(this, m, y, 'short'))
       .replaceAll('{year}', String(y));
@@ -326,6 +342,8 @@ export class ECalendar extends EpaperElement {
     const weekStart = this._weekStart();
 
     /* Titles */
+    patchAttr(this._navBtns[0]!, 'aria-label', t(this, 'previousMonth'));
+    patchAttr(this._navBtns[1]!, 'aria-label', t(this, 'nextMonth'));
     if (this._titleEyebrow) patchText(this._titleEyebrow, this._eyebrow(y, m));
     if (this._titleEl) patchText(this._titleEl, monthLabel(this, m, y, 'long'));
 
@@ -336,8 +354,8 @@ export class ECalendar extends EpaperElement {
     }
 
     /* Cells */
-    const firstDow = (new Date(y, m, 1).getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK;
-    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const firstDow = (makeDate(y, m, 1).getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK;
+    const lastDay = daysInMonth(y, m);
     const sel = parseYMD(this._value);
     const today = new Date();
 
@@ -347,20 +365,20 @@ export class ECalendar extends EpaperElement {
       const evContainer = this._eventContainers[i];
       const d = i - firstDow + 1;
 
-      if (d < 1 || d > daysInMonth) {
+      if (d < 1 || d > lastDay) {
         /* Empty cell — shown as inert div-like */
         patchText(dayNum, '');
         patchBoolAttr(btn, 'disabled', true);
-        delete btn.dataset['day'];
+        patchAttr(btn, 'data-day', null);
         patchAttr(btn, 'aria-selected', null);
         patchAttr(btn, 'aria-hidden', null);
         patchAttr(btn, 'aria-label', t(this, 'outsideMonth'));
         patchAttr(btn, 'data-today', null);
-        evContainer.textContent = '';
+        patchText(evContainer, '');
       } else {
         patchText(dayNum, String(d));
         patchBoolAttr(btn, 'disabled', false);
-        btn.dataset['day'] = String(d);
+        patchAttr(btn, 'data-day', String(d));
         patchAttr(btn, 'aria-hidden', null);
 
         const isSel = sel?.getFullYear() === y && sel.getMonth() === m && sel.getDate() === d;
@@ -369,18 +387,17 @@ export class ECalendar extends EpaperElement {
         const isToday =
           today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
         patchAttr(btn, 'data-today', String(isToday));
-        patchAttr(btn, 'aria-label', formatDate(this, new Date(y, m, d), {}));
+        patchAttr(btn, 'aria-label', formatDate(this, makeDate(y, m, d), {}));
 
         /* Events — O(1) lookup from memoized map */
-        const key = ymd(new Date(y, m, d));
+        const key = ymd(makeDate(y, m, d));
         const evs = this._eventMap.get(key) || [];
         this._patchEvents(evContainer, evs);
       }
     }
     const selectedCell = this._cells.find((cell) => cell.getAttribute('aria-selected') === 'true');
     const todayCell = this._cells.find((cell) => cell.dataset['today'] === 'true');
-    const tabStop = selectedCell ?? todayCell ?? this._cells.find((cell) => !cell.disabled);
-    for (const cell of this._cells) cell.tabIndex = cell === tabStop ? 0 : -1;
+    this._setTabStop(selectedCell ?? todayCell ?? this._cells.find((cell) => !cell.disabled));
   }
 
   private _patchEvents(container: HTMLElement, evs: CalendarEvent[]): void {

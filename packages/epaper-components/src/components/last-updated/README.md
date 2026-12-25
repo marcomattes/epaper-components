@@ -2,23 +2,33 @@
 
 # `<e-last-updated>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-last-updated screenshot" src="../__tests__/__screenshots__/display-lastupdated-expired-chromium-linux.png" width="480" /></p>
 
 Timestamp with explicit age and freshness state.
+
+The component intentionally owns no timer. Hosts can update the `now`
+attribute from their existing refresh cycle or call `refresh()` when a
+redraw is already planned, avoiding background e-paper refreshes.
+
+Freshness words come from the locale string table and the relative age from
+`Intl.RelativeTimeFormat`, so a German board reads "vor 3 Tagen · Veraltet".
+English deployments keep the v1.1.0 wording verbatim — see `relativeAge`.
+
+Since v1.1.0.
 
 > Source: [last-updated.ts](./last-updated.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `datetime` | `string` | — | ISO timestamp of the last successful update. |
-| `now` | `string` | — | Optional ISO timestamp used as the comparison clock. |
-| `stale-after` | `number` | `300` | Age in seconds after which the value is stale. |
-| `expired-after` | `number` | `3600` | Age in seconds after which the value is expired. |
-| `label` | `string` | `'Updated'` | Visible and accessible timestamp label. |
-| `locale` | `string` | `'en'` | Locale used for the optional absolute timestamp. |
-| `show-absolute` | `boolean` | — | Displays the absolute timestamp below the relative age. |
+| Attribute       | Type      | Default     | Description                                                                                                                                                                                             |
+| --------------- | --------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `datetime`      | `string`  | —           | ISO timestamp of the last successful update.                                                                                                                                                            |
+| `now`           | `string`  | —           | Optional ISO timestamp used as the comparison clock.                                                                                                                                                    |
+| `stale-after`   | `number`  | `300`       | Age in seconds after which the value is stale.                                                                                                                                                          |
+| `expired-after` | `number`  | `3600`      | Age in seconds after which the value is expired.                                                                                                                                                        |
+| `label`         | `string`  | `'Updated'` | Visible and accessible timestamp label.                                                                                                                                                                 |
+| `locale`        | `string`  | `'en'`      | Locale for the relative age, the freshness words and the optional absolute timestamp. Falls back to the nearest `lang`, then the document language; only the absolute timestamp still defaults to `en`. |
+| `show-absolute` | `boolean` | —           | Displays the absolute timestamp below the relative age.                                                                                                                                                 |
 
 ## Events
 

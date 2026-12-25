@@ -2,7 +2,7 @@
 
 # `<e-affix>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-affix screenshot" src="../__tests__/__screenshots__/layout-affix-default-chromium-linux.png" width="480" /></p>
 
 Wraps slotted content in a `position: sticky` container.
 
@@ -14,13 +14,15 @@ its top edge passes `offset-top` pixels from the viewport top.
 Note: the parent of `<e-affix>` must be tall enough and not have
 `overflow: hidden` for sticky to engage.
 
+Since v1.0.1.
+
 > Source: [affix.ts](./affix.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `offset-top` | `number` | `0` | Pixels from the viewport top at which the content pins. |
+| Attribute    | Type     | Default | Description                                             |
+| ------------ | -------- | ------- | ------------------------------------------------------- |
+| `offset-top` | `number` | `0`     | Pixels from the viewport top at which the content pins. |
 
 ## Events
 
@@ -28,6 +30,6 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                          |
+| ----------- | ------------------------------------ |
 | _(default)_ | Default slot for the content to pin. |

@@ -71,12 +71,14 @@ export class ETextarea extends BaseFormControl {
 
   connectedCallback() {
     if (this._wired) return;
+    this.upgradeProperties();
     this._wired = true;
     const id = this.id ? `${this.id}-control` : randId('e-ta');
     // `default-value` seeds the first render as well as the reset, the way
     // `<e-input>` reads it: it used to be honoured only by `form.reset()`, so
     // an authored default rendered empty and then appeared on reset.
-    const value = this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
+    const value =
+      this._presetValue ?? this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
     const label = this.getAttribute('label');
     const hint = this.getAttribute('hint');
     const placeholder = this.getAttribute('placeholder') || '';
@@ -204,6 +206,7 @@ export class ETextarea extends BaseFormControl {
   override set value(v: string) {
     this._value = v ?? '';
     if (this._ta) this._ta.value = this._value;
+    else this._presetValue = this._value;
     this.internals.setFormValue(this._value);
     this._syncValidity();
     this._syncCounter();

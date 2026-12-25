@@ -2,17 +2,19 @@
 
 # `<e-layout>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-layout screenshot" src="../__tests__/__screenshots__/layout-layout-headercontentfooter-chromium-linux.png" width="480" /></p>
 
 Page-level layout container that arranges header, sider, content and footer children.
+
+Since v1.0.1.
 
 > Source: [layout.ts](./layout.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `has-sider` | `boolean` | — | Switches the inner direction so a sider can sit beside the content. |
+| Attribute   | Type      | Default | Description                                                         |
+| ----------- | --------- | ------- | ------------------------------------------------------------------- |
+| `has-sider` | `boolean` | —       | Switches the inner direction so a sider can sit beside the content. |
 
 ## Events
 
@@ -21,3 +23,27 @@ _None._
 ## Slots
 
 _None._
+
+## `<e-layout-header>`
+
+Header region inside an `<e-layout>`. *
+
+## `<e-layout-sider>`
+
+Side rail rendered next to the content area.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute | Type     | Default | Description               |
+| --------- | -------- | ------- | ------------------------- |
+| `width`   | `string` | `'220'` | Pixel width of the sider. |
+
+## `<e-layout-content>`
+
+Main content region inside an `<e-layout>`. *
+
+## `<e-layout-footer>`
+
+Footer region inside an `<e-layout>`. *

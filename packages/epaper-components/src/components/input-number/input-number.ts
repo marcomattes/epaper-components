@@ -1,4 +1,4 @@
-import { addCleanup, define, esc, patchAttr, runCleanups } from '../../core/dom';
+import { addCleanup, boolAttr, define, esc, patchAttr, runCleanups } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import { BaseFormControl } from '../../core/base-form-control';
 import { t } from '../../core/i18n';
@@ -20,10 +20,11 @@ import { t } from '../../core/i18n';
  *   tab flow and no click, hold or keystroke changes the value. Presence alone disables, per the
  *   HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a
  *   surrounding `<fieldset disabled>`.
- * @attr {boolean} [required] - Requires a numeric value.
+ * @attr {boolean} [required] - Requires a numeric value. `required="false"` counts as absent.
  * @attr {string} [required-message] - Overrides the native message reported for an empty required value.
  *
  * @fires {CustomEvent<{value: number}>} e-change - Fired when the value changes via buttons or native commit.
+ *   `value` is `NaN` when the field was emptied, like the native `valueAsNumber`.
  *
  * @example
  * <e-input-number value="3" min="0" max="10" step="1"></e-input-number>
@@ -111,7 +112,7 @@ export class EInputNumber extends BaseFormControl<string> {
     if (name === 'aria-label') patchAttr(this._input, 'aria-label', v);
     if (name === 'disabled') this._applyDisabled();
     if (name === 'required' || name === 'required-message') {
-      this._input.required = this.hasAttribute('required');
+      this._input.required = boolAttr(this, 'required');
       this._syncValidity();
     }
   }
@@ -139,7 +140,7 @@ export class EInputNumber extends BaseFormControl<string> {
     this._input.step = this._validStep(this.getAttribute('step'));
     this._setFiniteInputAttr('min', min);
     this._setFiniteInputAttr('max', max);
-    this._input.required = this.hasAttribute('required');
+    this._input.required = boolAttr(this, 'required');
     this._value = this._input.value;
     this.internals.setFormValue(this._value);
     this._syncValidity();
@@ -172,16 +173,24 @@ export class EInputNumber extends BaseFormControl<string> {
 
   private _step(direction: number): void {
     if (!this._input || this._disabled) return;
+    const previous = this._input.value;
     if (direction > 0) this._input.stepUp(direction);
     else this._input.stepDown(Math.abs(direction));
-    const next = this._input.value;
-    this._value = next;
-    this.internals.setFormValue(next);
+    // Pressing `+` at `max` (or `-` at `min`) moves nothing, so nothing changed.
+    if (this._input.value === previous) return;
+    this._commit(this._input.value);
+  }
+
+  /** Publish a user-made value: form entry, validity, attribute and event. */
+  private _commit(value: string): void {
+    this._value = value;
+    this.internals.setFormValue(value);
     this._syncValidity();
-    this.setAttribute('value', next);
+    this.setAttribute('value', value);
     this.dispatchEvent(
       new CustomEvent('e-change', {
-        detail: { value: Number(next) },
+        // `Number('')` is 0, which would report an emptied field as a real zero.
+        detail: { value: value === '' ? Number.NaN : Number(value) },
         bubbles: true,
       }),
     );
@@ -216,7 +225,8 @@ export class EInputNumber extends BaseFormControl<string> {
   };
 
   private readonly _onMouseDown = (e: MouseEvent): void => {
-    if (this._disabled) return;
+    // Only the primary button steps; its `click` is what a short press relies on.
+    if (this._disabled || e.button !== 0) return;
     const button = (e.target as Element).closest<HTMLElement>('[data-step]');
     if (!button) return;
     const direction = Number(button.dataset['step']);
@@ -227,18 +237,7 @@ export class EInputNumber extends BaseFormControl<string> {
   };
 
   private readonly _onInputChange = (): void => {
-    if (!this._input) return;
-    const value = this._input.value;
-    this._value = value;
-    this.internals.setFormValue(value);
-    this._syncValidity();
-    this.setAttribute('value', value);
-    this.dispatchEvent(
-      new CustomEvent('e-change', {
-        detail: { value: Number(value) },
-        bubbles: true,
-      }),
-    );
+    if (this._input) this._commit(this._input.value);
   };
 
   private readonly _onInput = (): void => {

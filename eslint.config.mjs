@@ -5,6 +5,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import sonarjs from 'eslint-plugin-sonarjs';
 import unicorn from 'eslint-plugin-unicorn';
+import noDirectGlobalListener from './packages/epaper-components/scripts/eslint-rules/no-direct-global-listener.mjs';
 import noUnescapedInnerHtml from './packages/epaper-components/scripts/eslint-rules/no-unescaped-innerhtml.mjs';
 
 // `defineConfig`/`globalIgnores` from eslint/config rather than
@@ -119,15 +120,23 @@ export default defineConfig([
     },
   },
   {
-    // Mechanical enforcement of the esc() contract (CLAUDE.md hard rule #1).
-    // Scoped to components rather than all of src/ — core/dom.ts is where
-    // `esc`/`html` themselves live, and stories/demo don't render untrusted
-    // input.
+    // Mechanical enforcement of the esc() contract and of onGlobal() (AGENTS.md
+    // hard rules #1 and #6). Scoped to components rather than all of src/ —
+    // core/dom.ts is where `esc`/`html`/`onGlobal` themselves live, and
+    // stories/demo don't render untrusted input. Tests are out as well: they
+    // mount authored markup and spy on the globals on purpose.
     files: ['packages/epaper-components/src/components/**/*.ts'],
+    ignores: ['**/__tests__/**'],
     plugins: {
-      local: { rules: { 'no-unescaped-innerhtml': noUnescapedInnerHtml } },
+      local: {
+        rules: {
+          'no-direct-global-listener': noDirectGlobalListener,
+          'no-unescaped-innerhtml': noUnescapedInnerHtml,
+        },
+      },
     },
     rules: {
+      'local/no-direct-global-listener': 'error',
       'local/no-unescaped-innerhtml': 'error',
     },
   },

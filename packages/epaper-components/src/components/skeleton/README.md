@@ -2,7 +2,7 @@
 
 # `<e-skeleton>`
 
-<p><img alt="e-skeleton screenshot" src="../__tests__/__screenshots__/display-skeleton--block.png" width="480" /></p>
+<p><img alt="e-skeleton screenshot" src="../__tests__/__screenshots__/display-skeleton-block-chromium-linux.png" width="480" /></p>
 
 Static loading placeholder block.
 
@@ -10,16 +10,18 @@ Pure outline — no shimmer, no animation. Use to reserve space for content
 that is loading. On e-paper this avoids triggering a full GC16 refresh
 when the real content arrives.
 
+Since v1.0.1.
+
 > Source: [skeleton.ts](./skeleton.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `shape` | `'block'\|'text'\|'circle'` | `'block'` | Geometry of the placeholder. |
-| `lines` | `number` | `1` | When `shape="text"`, the number of stacked lines. |
-| `width` | `string` | — | CSS width (e.g. `100%`, `12rem`). Defaults per shape. |
-| `height` | `string` | — | CSS height. Defaults per shape. |
+| Attribute | Type                        | Default   | Description                                           |
+| --------- | --------------------------- | --------- | ----------------------------------------------------- |
+| `shape`   | `'block'\|'text'\|'circle'` | `'block'` | Geometry of the placeholder.                          |
+| `lines`   | `number`                    | `1`       | When `shape="text"`, the number of stacked lines.     |
+| `width`   | `string`                    | —         | CSS width (e.g. `100%`, `12rem`). Defaults per shape. |
+| `height`  | `string`                    | —         | CSS height. Defaults per shape.                       |
 
 ## Events
 

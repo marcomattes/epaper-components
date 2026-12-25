@@ -2,10 +2,12 @@ import {
   addCleanup,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 
 /**
@@ -43,12 +45,12 @@ export class ESegmented extends EpaperElement {
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['value']);
       this._wired = true;
       const container = document.createElement('div');
       container.className = 'ink-segmented';
       container.setAttribute('role', 'radiogroup');
       this._container = container;
-      this.appendChild(container);
     }
     this._sync();
     this.addEventListener('click', this._onClick);
@@ -67,6 +69,14 @@ export class ESegmented extends EpaperElement {
 
   attributeChangedCallback() {
     if (this._wired) this._syncSelection();
+  }
+
+  /** Selected segment value, `''` when none is. Mirrors the `value` attribute (since v2.1.0). */
+  get value(): string {
+    return this.getAttribute('value') ?? '';
+  }
+  set value(v: string) {
+    this.setAttribute('value', v ?? '');
   }
 
   private readonly _onClick = (e: Event): void => {
@@ -110,6 +120,7 @@ export class ESegmented extends EpaperElement {
   private readonly _sync = (): void => {
     const container = this._container;
     if (!container) return;
+    keepOutput(this, container, '.ink-segmented');
     const segments = this._segments();
 
     while (this._buttons.length > segments.length) this._buttons.pop()!.remove();

@@ -1,4 +1,5 @@
 import { boolAttr, define, EpaperElement, patchAttr, patchText } from '../../core/dom';
+import { t } from '../../core/i18n';
 
 /**
  * @summary Image with fallback, native lazy-loading and optional caption.
@@ -184,7 +185,7 @@ export class EImage extends EpaperElement {
         label = document.createElement('span');
         this._placeholder.appendChild(label);
       }
-      patchText(label, alt || 'No image');
+      patchText(label, alt || t(this, 'noImage'));
     }
     this._reportPlaceholder();
   }

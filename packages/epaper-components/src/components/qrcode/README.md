@@ -2,18 +2,20 @@
 
 # `<e-qrcode>`
 
-<p><img alt="e-qrcode screenshot" src="../__tests__/__screenshots__/display-qrcode--default.png" width="480" /></p>
+<p><img alt="e-qrcode screenshot" src="../__tests__/__screenshots__/display-qrcode-default-chromium-linux.png" width="480" /></p>
 
 > Source: [qrcode.ts](./qrcode.ts)
 
 ## Attributes
 
 | Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | — | — |  |
-| `level` | — | — |  |
-| `scale` | — | — |  |
-| `border` | — | — |  |
+| --------- | ---- | ------- | ----------- |
+| `value`   | —    | —       |             |
+| `level`   | —    | —       |             |
+| `scale`   | —    | —       |             |
+| `border`  | —    | —       |             |
+| `width`   | —    | —       |             |
+| `label`   | —    | —       |             |
 
 ## Events
 

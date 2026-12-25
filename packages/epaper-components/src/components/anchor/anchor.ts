@@ -2,12 +2,14 @@ import {
   addCleanup,
   define,
   EpaperElement,
+  keepOutput,
   numAttr,
   observeItems,
   onGlobal,
   patchAttr,
   patchText,
   runCleanups,
+  safeUrl,
 } from '../../core/dom';
 import { t } from '../../core/i18n';
 
@@ -96,7 +98,6 @@ export class EAnchor extends EpaperElement {
     nav.append(title, list);
     this._nav = nav;
     this._list = list;
-    this.appendChild(nav);
   }
 
   /** Authored items, excluding anything inside the rendered nav. */
@@ -109,13 +110,14 @@ export class EAnchor extends EpaperElement {
   private readonly _sync = (): void => {
     const list = this._list;
     if (!list) return;
+    keepOutput(this, this._nav!, '.ink-anchor');
     const items = this._entries();
 
     while (this._links.length > items.length) this._links.pop()!.closest('li')!.remove();
     this._items = items.map((it, i) => {
       if (it.style.display !== 'none') it.style.display = 'none';
       const entry: AnchorEntry = {
-        href: it.getAttribute('href'),
+        href: safeUrl(it.getAttribute('href')),
         title: it.getAttribute('title') || '',
         depth: numAttr(it, 'depth', 0),
       };
@@ -198,7 +200,7 @@ define('e-anchor', EAnchor);
  * renders the actual link and hides this element. Changing its attributes
  * after mount updates the rendered link.
  *
- * @attr {string} href - Hash or URL the entry points to (e.g. `#section-id`).
+ * @attr {string} href - Hash or URL the entry points to (e.g. `#section-id`). A script-capable scheme (`javascript:`, `vbscript:`, `data:`) is dropped.
  * @attr {string} title - Visible label.
  * @attr {0|1} [depth=0] - Indentation level. `0` is top-level, `1` is nested.
  *

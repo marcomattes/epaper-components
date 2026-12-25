@@ -2,12 +2,14 @@ import {
   addCleanup,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchBoolAttr,
   patchText,
   randId,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import '../badge/badge';
@@ -25,9 +27,11 @@ interface TabRow {
    * `<e-badge>`'s wrapper span rather than replacing the wrapper itself.
    */
   badgeText: Text | null;
-  /** Content is moved into the panel once, at row creation, and never revisited — see class doc. */
-  contentMoved: boolean;
 }
+
+/** A tab's identifier: `key`, or its alias `value` for hosts that cannot set `key`. */
+const keyOf = (item: Element): string =>
+  item.getAttribute('key') || item.getAttribute('value') || '';
 
 /**
  * @summary Tab strip with persistent panels rendered from `<e-tab>` children.
@@ -40,14 +44,13 @@ interface TabRow {
  * `<e-tab>` element itself, so editing one in place keeps its button and
  * panel identity — including which tab is active, tracked by key.
  *
- * A tab's default-slot *content* is moved into its panel once, the first time
- * that tab is rendered, exactly as before — not re-derived on every sync. That
- * is what lets a nested Custom Element (a form control, say) keep its live
- * state indefinitely: the panel node holding it is never rebuilt or re-cloned.
- * The trade-off is that content appended to an `<e-tab>` *after* its panel
- * already exists does not appear — the same limit the original one-shot read
- * had for every attribute, just narrowed down to this one case. All panels
- * are still built once per tab and toggled with `hidden` on tab switch.
+ * A tab's default-slot *content* is moved into its panel, never cloned or
+ * re-derived. That is what lets a nested Custom Element (a form control, say)
+ * keep its live state indefinitely: the panel node holding it is never rebuilt.
+ * Content that reaches an `<e-tab>` after its panel exists — streamed HTML, a
+ * later append — is moved to the end of that panel, beside what is already
+ * there; to replace or remove panel content, address the nodes themselves. All
+ * panels are built once per tab and toggled with `hidden` on tab switch.
  *
  * Because the items stay put they would otherwise render twice, so each one is
  * hidden with an inline `display:none` when it is first wired. `components.css` carries the
@@ -57,7 +60,7 @@ interface TabRow {
  * @attr {string} [default-value] - Key of the tab active on first render. Defaults to the first tab when absent, empty or matching no tab.
  * @attr {string} [value] - Key of the active tab. Reactive: setting it after mount switches tabs without emitting `e-change`, which is what a wizard or a multi-section form host needs. Wins over `default-value` at mount. A key matching no tab is ignored. Not reflected — read the `value` property for the live key. @since v2.0.0
  *
- * @fires {CustomEvent<{value: string}>} e-change - Fired when the user activates a different tab. `value` is the activated tab's `key`. Programmatic switches via the `value` attribute or property stay silent.
+ * @fires {CustomEvent<{value: string}>} e-change - Fired when the user activates a different tab. `value` is the activated tab's `key` (or its `value` alias). Programmatic switches via the `value` attribute or property stay silent.
  *
  * @slot - Default slot for `<e-tab>` children.
  *
@@ -102,6 +105,7 @@ export class ETabs extends EpaperElement {
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['value']);
       this._wired = true;
       const wrap = document.createElement('div');
       wrap.className = 'ink-tabs';
@@ -111,7 +115,6 @@ export class ETabs extends EpaperElement {
       wrap.appendChild(strip);
       this._wrap = wrap;
       this._strip = strip;
-      this.appendChild(wrap);
 
       // An authored `value` is the stronger statement of intent — it is the
       // attribute a host keeps in sync — so it outranks `default-value`.
@@ -124,7 +127,7 @@ export class ETabs extends EpaperElement {
     addCleanup(this, () => this.removeEventListener('click', this._onClick));
     addCleanup(this, () => this.removeEventListener('keydown', this._onKeydown));
     observeItems(this, this._sync, {
-      attributeFilter: ['key', 'label', 'icon', 'count'],
+      attributeFilter: ['key', 'value', 'label', 'icon', 'count'],
       isOutput: (n) => this._wrap?.contains(n) ?? false,
     });
   }
@@ -133,15 +136,33 @@ export class ETabs extends EpaperElement {
     runCleanups(this);
   }
 
-  /** Authored tabs, excluding anything inside the rendered strip/panels. */
+  /**
+   * Authored tabs, excluding anything inside the rendered strip/panels and any
+   * tab that belongs to an `<e-tabs>` nested in one of ours.
+   */
   private _items(): HTMLElement[] {
-    return [...this.querySelectorAll<HTMLElement>('e-tab')].filter((t) => !this._wrap?.contains(t));
+    return [...this.querySelectorAll<HTMLElement>('e-tab')].filter(
+      (t) => t.closest('e-tabs') === this && !this._wrap?.contains(t),
+    );
   }
+
+  /**
+   * Hand the panels of a previous instance back to their tabs. They hold the
+   * authored content: `_patchRow` moves it there, out of the carrier.
+   */
+  private readonly _salvage = (stale: Element): void => {
+    const panels = [...stale.querySelectorAll<HTMLElement>(':scope > .ink-tabs__panel')];
+    for (const item of this._items()) {
+      const at = panels.findIndex((p) => p.dataset['panel'] === keyOf(item));
+      if (at >= 0) item.append(...panels.splice(at, 1)[0]!.childNodes);
+    }
+  };
 
   private readonly _sync = (): void => {
     const wrap = this._wrap;
     const strip = this._strip;
     if (!wrap || !strip) return;
+    keepOutput(this, wrap, '.ink-tabs', { take: this._salvage, sync: this._sync });
     const items = this._items();
 
     for (const stale of this._keys) {
@@ -167,14 +188,14 @@ export class ETabs extends EpaperElement {
       }
       ETabs._patchRow(row, item);
       if (strip.children[i] !== row.btn) strip.insertBefore(row.btn, strip.children[i] ?? null);
-      this._byKey.set(item.getAttribute('key') ?? '', row);
+      this._byKey.set(keyOf(item), row);
     });
 
     // A `default-value`/`value` matching no tab falls back to the first tab
     // (and an active tab whose own `key` just changed under it does too), so
     // exactly one tab is always selected and reachable by keyboard.
     if (!this._byKey.has(this._active)) {
-      this._active = items[0]?.getAttribute('key') ?? '';
+      this._active = items[0] ? keyOf(items[0]) : '';
     }
     this._applyActiveUI();
   };
@@ -207,12 +228,11 @@ export class ETabs extends EpaperElement {
       iconName: null,
       badge: null,
       badgeText: null,
-      contentMoved: false,
     };
   }
 
   private static _patchRow(row: TabRow, item: Element): void {
-    const key = item.getAttribute('key') ?? '';
+    const key = keyOf(item);
     row.btn.dataset['key'] = key;
     row.panel.dataset['panel'] = key;
     patchText(row.labelSpan, item.getAttribute('label') || '');
@@ -251,10 +271,9 @@ export class ETabs extends EpaperElement {
       row.badgeText = null;
     }
 
-    if (!row.contentMoved) {
-      row.panel.append(...item.childNodes);
-      row.contentMoved = true;
-    }
+    // Whatever sits in the carrier has not been rendered yet: a panel only ever
+    // gains nodes here, so the ones already in it keep their state.
+    if (item.firstChild) row.panel.append(...item.childNodes);
   }
 
   /** Re-derive aria-selected/tabIndex/panel visibility/badge inversion for every row from `_active`. */
@@ -277,14 +296,20 @@ export class ETabs extends EpaperElement {
     }
   }
 
-  private readonly _onClick = (e: Event): void => {
+  /** The tab button an event came from, unless it belongs to a nested `<e-tabs>`. */
+  private _buttonOf(e: Event): HTMLButtonElement | null {
     const button = (e.target as Element).closest<HTMLButtonElement>('.ink-tabs__tab');
-    if (button && this.contains(button)) this._activate(button.dataset['key'] ?? '', true);
+    return button?.parentElement === this._strip ? button : null;
+  }
+
+  private readonly _onClick = (e: Event): void => {
+    const button = this._buttonOf(e);
+    if (button) this._activate(button.dataset['key'] ?? '', true);
   };
 
   private readonly _onKeydown = (e: KeyboardEvent): void => {
-    const button = (e.target as Element).closest<HTMLButtonElement>('.ink-tabs__tab');
-    if (!button || !this.contains(button)) return;
+    const button = this._buttonOf(e);
+    if (!button) return;
     const buttons = this._keys
       .map((item) => this._rows.get(item)?.btn)
       .filter((b): b is HTMLButtonElement => b != null);
@@ -311,10 +336,11 @@ define('e-tabs', ETabs);
  *
  * Acts as a data carrier; the parent renders the actual tab button and panel
  * and hides this element. Changing `key`, `label`, `icon` or `count` after
- * mount updates the rendered tab. The default-slot content is only read the
- * first time this tab is rendered — see the parent's class documentation.
+ * mount updates the rendered tab. The default-slot content is moved into the
+ * panel, including nodes appended later — see the parent's class documentation.
  *
- * @attr {string} key - Identifier emitted by the parent's `e-change` event.
+ * @attr {string} [key] - Identifier emitted by the parent's `e-change` event.
+ * @attr {string} [value] - Alias for `key`, for frameworks that reserve that name: React never forwards `key` to the DOM. `key` wins when both are set. (since v2.1.0)
  * @attr {string} [label] - Visible tab label.
  * @attr {string} [icon] - Icon name displayed before the label.
  * @attr {string} [count] - Trailing badge value (rendered as an `<e-badge>`).

@@ -2,28 +2,46 @@
 
 # `<e-statistic>`
 
-<p><img alt="e-statistic screenshot" src="../__tests__/__screenshots__/display-statistic--currency.png" width="480" /></p>
+<p><img alt="e-statistic screenshot" src="../__tests__/__screenshots__/display-statistic-currency-chromium-linux.png" width="480" /></p>
 
 KPI block with a large numeric value, label and optional trend arrow.
 
 Use to present a single metric (e.g. revenue, users, score) with an
-optional secondary delta. Numeric formatting is locale-independent and
-respects the `precision` attribute. The trend marker is a static glyph,
-not animated, so it is e-paper-friendly.
+optional secondary delta. The trend marker is a static glyph, not animated,
+so it is e-paper-friendly.
+
+Numbers pass through untouched until one of `currency`, `percent`,
+`precision` or `grouping` asks for formatting; from then on they are
+rendered with `Intl.NumberFormat` for the resolved locale, so
+`value="1299" currency="EUR" locale="de"` reads "1.299,00 €".
+
+`low` / `high` turn the value into a threshold reading: the resulting band
+is published as `data-status` on the host _and_ spelled out in words next
+to the value, so the state survives a monochrome panel. `status` sets that
+band directly when the host has already computed it.
+
+Since v1.0.1.
 
 > Source: [statistic.ts](./statistic.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `label` | `string` | — | Caption above the value. |
-| `value` | `string\|number` | — | Primary value. Strings render as-is; numbers honor `precision`. |
-| `prefix` | `string` | — | Inline prefix rendered before the value (e.g. `$`). |
-| `suffix` | `string` | — | Inline suffix rendered after the value (e.g. `%`). |
-| `precision` | `number` | — | Decimal places when `value` is numeric. |
-| `trend` | `'up'\|'down'\|'flat'` | — | Direction marker shown next to the delta. |
-| `delta` | `string\|number` | — | Secondary value rendered next to the trend arrow. |
+| Attribute   | Type                              | Default | Description                                                                                                                          |
+| ----------- | --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `label`     | `string`                          | —       | Caption above the value.                                                                                                             |
+| `value`     | `string\|number`                  | —       | Primary value. Strings render as-is; numbers honor the formatting attributes.                                                        |
+| `prefix`    | `string`                          | —       | Inline prefix rendered before the value (e.g. `$`).                                                                                  |
+| `suffix`    | `string`                          | —       | Inline suffix rendered after the value (e.g. `%`).                                                                                   |
+| `precision` | `number`                          | —       | Decimal places when `value` is numeric.                                                                                              |
+| `currency`  | `string`                          | —       | ISO-4217 code. Renders the value as a currency amount, with grouping. (since v2.0.0)                                                 |
+| `percent`   | `boolean`                         | —       | Renders the value as a percentage of 1 (`0.42` → "42%"). (since v2.0.0)                                                              |
+| `grouping`  | `boolean`                         | —       | Adds locale thousands separators to a plain number. (since v2.0.0)                                                                   |
+| `low`       | `number`                          | —       | Values below this threshold report `data-status="low"`. (since v2.0.0)                                                               |
+| `high`      | `number`                          | —       | Values above this threshold report `data-status="high"`. (since v2.0.0)                                                              |
+| `status`    | `'low'\|'normal'\|'high'\|string` | —       | Explicit status, overriding `low` / `high`. Unknown values are shown verbatim. (since v2.0.0)                                        |
+| `trend`     | `'up'\|'down'\|'flat'`            | —       | Direction marker shown next to the delta.                                                                                            |
+| `delta`     | `string\|number`                  | —       | Secondary value rendered next to the trend arrow.                                                                                    |
+| `locale`    | `string`                          | —       | BCP-47 tag for the number format and the trend wording. Falls back to the nearest `lang`, then the document language. (since v2.0.0) |
 
 ## Events
 

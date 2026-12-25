@@ -562,7 +562,7 @@ export class EQrcode extends EpaperElement {
     const border = Math.max(0, Math.min(64, intAttr(this, 'border', 2)));
 
     if (!value) {
-      const html = `<div class="ink-qrcode__empty" role="img" aria-label="Empty QR code">${esc('—')}</div>`;
+      const html = `<div class="ink-qrcode__empty" role="img" aria-label="${esc(t(this, 'qrCodeEmpty'))}">—</div>`;
       if (this._lastContent !== html) {
         this._wrap.innerHTML = html;
         this._lastContent = html;

@@ -21,3 +21,19 @@
     transparent 2px 6px
   );
 }
+
+/* The pill has no hook on the semantic tokens in components.css: its states are
+ * a border shape and an ink fill, so the colour is laid over them here. */
+[data-ink-theme='kaleido'] .ink-status-pill[data-status='ok'],
+.ink-theme--kaleido .ink-status-pill[data-status='ok'] {
+  border-color: var(--ink-success);
+}
+[data-ink-theme='kaleido'] .ink-status-pill[data-status='warning'],
+.ink-theme--kaleido .ink-status-pill[data-status='warning'] {
+  border-color: var(--ink-warning);
+}
+[data-ink-theme='kaleido'] .ink-status-pill[data-status='critical'],
+.ink-theme--kaleido .ink-status-pill[data-status='critical'] {
+  border-color: var(--ink-danger);
+  background: var(--ink-danger);
+}

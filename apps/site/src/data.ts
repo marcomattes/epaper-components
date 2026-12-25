@@ -40,7 +40,7 @@ export const CATEGORIES: Array<{ value: ComponentCategory | 'all'; label: string
  * Production:  https://epaper-components.dev/storybook
  */
 // Optional chaining because this module is also imported by
-// vite.site.config.ts (Node, no import.meta.env) to read COMPONENTS.length.
+// vite.config.ts (Node, no import.meta.env) to read COMPONENTS.length.
 export const STORYBOOK_BASE = import.meta.env?.['VITE_STORYBOOK_BASE'] ?? 'http://localhost:6006';
 
 /**
@@ -52,6 +52,13 @@ export function storybookUrl(entry: ComponentEntry): string {
   return `${STORYBOOK_BASE}/?path=/docs/${slug}--docs`;
 }
 
+/**
+ * One entry per documented component: every folder under the library's
+ * `src/components/`, plus `<e-popconfirm>`, which is registered by the popover
+ * module and has its own sub-path export and story. Child carriers such as
+ * `<e-option>` have no entry. The site build fails when a folder is missing here
+ * (see `assertInventory` in vite.config.ts).
+ */
 export const COMPONENTS: ComponentEntry[] = [
   // Primitives
   { name: 'Button', tag: 'e-button', category: 'primitives' },
@@ -63,6 +70,7 @@ export const COMPONENTS: ComponentEntry[] = [
   { name: 'Title', tag: 'e-title', category: 'typography' },
   { name: 'Text', tag: 'e-text', category: 'typography' },
   { name: 'Link', tag: 'e-link', category: 'typography' },
+  { name: 'Prose', tag: 'e-prose', category: 'typography' },
   // Display
   { name: 'Card', tag: 'e-card', category: 'display' },
   { name: 'Collapse', tag: 'e-collapse', category: 'display' },
@@ -96,6 +104,7 @@ export const COMPONENTS: ComponentEntry[] = [
   { name: 'EventLog', tag: 'e-event-log', category: 'display' },
   { name: 'Price', tag: 'e-price', category: 'display' },
   { name: 'StatusPill', tag: 'e-status-pill', category: 'display' },
+  { name: 'Redline', tag: 'e-redline', category: 'display' },
   // Inputs
   { name: 'Input', tag: 'e-input', category: 'inputs' },
   { name: 'InputNumber', tag: 'e-input-number', category: 'inputs' },
@@ -134,6 +143,7 @@ export const COMPONENTS: ComponentEntry[] = [
   { name: 'Pagination', tag: 'e-pagination', category: 'navigation' },
   { name: 'Steps', tag: 'e-steps', category: 'navigation' },
   { name: 'Tabs', tag: 'e-tabs', category: 'navigation' },
+  { name: 'Toc', tag: 'e-toc', category: 'navigation' },
   // Feedback
   { name: 'Dialog', tag: 'e-dialog', category: 'feedback' },
   { name: 'Alert', tag: 'e-alert', category: 'feedback' },
@@ -143,6 +153,15 @@ export const COMPONENTS: ComponentEntry[] = [
   { name: 'FloatButton', tag: 'e-float-button', category: 'composite' },
   { name: 'Upload', tag: 'e-upload', category: 'composite' },
 ];
+
+/** Number of documented components, for running text. */
+export const COMPONENT_COUNT = COMPONENTS.length;
+
+/**
+ * Barrel size as `npm run size` reports it (minified and brotlied). Quoted in
+ * several places, so it is stated once; update it here when the number moves.
+ */
+export const BUNDLE_SIZE = '69 KB';
 
 export interface FeatureCard {
   icon: string;
@@ -159,7 +178,7 @@ export const FEATURES: FeatureCard[] = [
   {
     icon: 'cog',
     title: 'Vanilla Custom Elements',
-    body: 'No framework, no Shadow DOM, no virtual DOM. Each component extends HTMLElement directly — load only what you use.',
+    body: 'No framework, no Shadow DOM, no virtual DOM. Each component is a plain custom element with its own import — load only what you use.',
   },
   {
     icon: 'check',
@@ -200,7 +219,7 @@ export const FEATURES: FeatureCard[] = [
  * first sentence has to stand alone as the answer to "what is this".
  */
 export const HOME_INTRO: string[] = [
-  'EPaper is an open-source library of e-ink web components: 81 vanilla custom elements built for electrophoretic (e-ink, also spelled eink) panels rather than backlit screens. Every element is plain HTML — `<e-button>`, `<e-table>`, `<e-date-picker>` — so an e-paper dashboard, an electronic shelf label or a meeting-room display is written the way a web page is written, with no framework and no build plugin.',
+  `EPaper is an open-source library of e-ink web components: ${COMPONENT_COUNT} vanilla components built for electrophoretic (e-ink, also spelled eink) panels rather than backlit screens. Every element is plain HTML — \`<e-button>\`, \`<e-table>\`, \`<e-date-picker>\` — so an e-paper dashboard, an electronic shelf label or a meeting-room display is written the way a web page is written, with no framework and no build plugin.`,
   'Web components suit e-ink precisely because the platform does the work. A custom element owns the DOM it renders, so it can patch a single text node when a value changes instead of rebuilding a subtree — and on an e-paper panel the size of that change *is* the cost of the refresh. Every component here is written to that constraint, and the ones that take input participate in `<form>` natively through `ElementInternals`.',
   'None of it requires an e-ink device. The components render normally on any screen; the constraints the medium imposes — no animation, no hover, high contrast — simply produce a stark, print-like interface that also suits kiosks, embedded panels and low-distraction reading UIs.',
 ];
@@ -245,19 +264,23 @@ export interface RoadmapItem {
 
 /** Lede above the roadmap. Real prose, because AI crawlers quote prose. */
 export const ROADMAP_INTRO =
-  'EPaper follows an outcome-based roadmap. The next release strengthens native form behaviour, ships panel-specific themes, makes refresh cost measurable in CI and adds stable data-display primitives for e-paper dashboards.';
+  'EPaper follows an outcome-based roadmap. Version 2 is the current major; what comes next depends on real deployments rather than on a dated plan.';
 
 export const ROADMAP: RoadmapItem[] = [
   {
     time: 'V1.0',
     title: 'Public release',
-    // Count is interpolated: it was hard-coded at 43 and had drifted.
-    body: `Initial ${COMPONENTS.length}-component public API, custom-elements manifest shipping IDE autocomplete, MIT license.`,
+    body: 'Initial public API, custom-elements manifest for IDE autocomplete, MIT license.',
   },
   {
     time: 'V1.1',
     title: 'Reliability & data display',
     body: 'Unified native constraint validation, panel theme packs, automated refresh-budget checks and six persistent dashboard components.',
+  },
+  {
+    time: 'V2.0',
+    title: 'Schedules, retail and kiosk',
+    body: 'Agenda, price label, barcode, kiosk input controls, localized output and children that stay reactive after mount.',
   },
   {
     time: 'Later',

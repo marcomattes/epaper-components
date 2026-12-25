@@ -1,11 +1,7 @@
-# Targets for E-Ink oriented builds (Autoprefixer, minifiers, Storybook)
->0.25%
-not dead
-not op_mini all
-safari >= 12
-ios_saf >= 12
-android >= 9
-chrome >= 90
-edge >= 90
-firefox >= 102
-samsung >= 15
+# Minimum browsers for the published modules, see "Browser support" in README.md.
+chrome >= 94
+edge >= 94
+firefox >= 98
+safari >= 16.4
+ios_saf >= 16.4
+samsung >= 17

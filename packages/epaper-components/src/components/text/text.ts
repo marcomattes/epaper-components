@@ -1,14 +1,16 @@
-import { captureWrap, define, EpaperElement, patchAttr, patchClassModifier } from '../../core/dom';
+import { adoptContent, define, EpaperElement, patchAttr, patchClassModifier } from '../../core/dom';
 
-/** True when `document.createElement` accepts `tag` as an element name. */
-const isElementName = (tag: string): boolean => {
-  try {
-    document.createElement(tag);
-    return true;
-  } catch {
-    return false;
-  }
-};
+/**
+ * Elements `as` may name. An allowlist, because `as` may carry untrusted input
+ * and the wrapper receives the author's text as children: `<script>` would run
+ * it, `<style>` would apply it, and `<iframe>` or `<object>` load content.
+ */
+const WRAP_TAGS = new Set(
+  (
+    'p span div h1 h2 h3 h4 h5 h6 strong em b i u s small mark del ins sub sup ' +
+    'code pre kbd samp var cite q abbr dfn time label blockquote address figcaption li dt dd'
+  ).split(' '),
+);
 
 /** Alignments accepted by `align`; anything else leaves the wrapper unaligned. */
 const ALIGNMENTS = ['start', 'center', 'end', 'justify'] as const;
@@ -28,8 +30,9 @@ const ALIGNMENTS = ['start', 'center', 'end', 'justify'] as const;
  *   `strike` renders `line-through` for a superseded price or a withdrawn line item. @since v2.0.0 (`caption`, `strike`)
  * @attr {'start'|'center'|'end'|'justify'} [align] - Horizontal alignment, applied as `data-align` on the wrapper. Unknown values are ignored. @since v2.0.0
  * @attr {'p'|'span'|'div'} [as='span'] - Wrapping element tag name. Changes to `as` after
- *   mount rebuild the wrapper and carry its classes over. A value that is not a valid
- *   element name is ignored: the mounted wrapper is kept, and at mount time `span` is used.
+ *   mount rebuild the wrapper and carry its classes over. Other text-level elements (headings,
+ *   `strong`, `em`, `small`, `code`, `blockquote`, `li`, …) are accepted too. Any other value is
+ *   ignored: the mounted wrapper is kept, and at mount time `span` is used.
  *
  * @example
  * <e-text kind="label" as="span">SECTION</e-text>
@@ -52,8 +55,8 @@ export class EText extends EpaperElement {
   attributeChangedCallback(name: string) {
     if (!this._wrap) return;
     if (name === 'as') {
-      const next = this.getAttribute('as') || 'span';
-      if (next !== this._tag && isElementName(next)) {
+      const next = this._requestedTag();
+      if (next !== this._tag && WRAP_TAGS.has(next)) {
         const newWrap = document.createElement(next);
         newWrap.className = this._wrap.className;
         newWrap.classList.add('ink-text');
@@ -66,11 +69,17 @@ export class EText extends EpaperElement {
     this._render();
   }
 
+  private _requestedTag(): string {
+    return (this.getAttribute('as') || 'span').toLowerCase();
+  }
+
   private _mountWrap(): void {
-    const tag = this.getAttribute('as') || 'span';
-    this._tag = isElementName(tag) ? tag : 'span';
-    this._wrap = captureWrap(this, this._tag);
-    this._wrap.classList.add('ink-text');
+    const tag = this._requestedTag();
+    this._tag = WRAP_TAGS.has(tag) ? tag : 'span';
+    this._wrap = document.createElement(this._tag);
+    this._wrap.className = 'ink-text';
+    // Not `wrapContent`: a change of `as` swaps the wrapper for another tag.
+    adoptContent(this, () => this._wrap!, { root: '.ink-text' });
   }
 
   private _render(): void {

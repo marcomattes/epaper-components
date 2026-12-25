@@ -2,19 +2,25 @@
 
 # `<e-ribbon>`
 
-<p><img alt="e-ribbon screenshot" src="../__tests__/__screenshots__/primitives-ribbon--default.png" width="480" /></p>
+<p><img alt="e-ribbon screenshot" src="../__tests__/__screenshots__/primitives-ribbon-default-chromium-linux.png" width="480" /></p>
 
 Decorative ribbon tag overlaid on a child element.
 
-Children are wrapped and decorated with the ribbon tag.
+Children are wrapped and decorated with the ribbon tag. The corner was
+previously fixed in CSS; `placement` makes it addressable, because top-left
+is the conventional spot for a promotion band on a shelf label.
+
+Since v1.0.1.
 
 > Source: [ribbon.ts](./ribbon.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `text` | `string` | — | Text shown inside the ribbon tag. |
+| Attribute   | Type                                                     | Default       | Description                                             |
+| ----------- | -------------------------------------------------------- | ------------- | ------------------------------------------------------- |
+| `text`      | `string`                                                 | —             | Text shown inside the ribbon tag.                       |
+| `placement` | `'top-right'\|'top-left'\|'bottom-right'\|'bottom-left'` | `'top-right'` | Corner the ribbon sits in.                              |
+| `inverted`  | `boolean`                                                | —             | Renders the ribbon with inverted foreground/background. |
 
 ## Events
 

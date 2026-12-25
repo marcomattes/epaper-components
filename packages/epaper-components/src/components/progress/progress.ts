@@ -9,6 +9,7 @@ import {
   patchText,
 } from '../../core/dom';
 import { formatNumber } from '../../core/format';
+import { t } from '../../core/i18n';
 
 /**
  * The caption's percentage, formatted for the element's locale — German writes
@@ -29,7 +30,7 @@ const percentText = (el: Element, pct: number): string =>
  * @attr {number} [max=100] - Maximum value.
  * @attr {'linear'|'steps'} [variant='linear'] - Visual style.
  * @attr {number} [steps=5] - When `variant="steps"`, the number of segments.
- * @attr {string} [label] - Accessible label, also rendered as a small caption.
+ * @attr {string} [label] - Accessible label, also rendered as a small caption. Without it an `aria-label` or `aria-labelledby` on the element is kept, and failing those the name falls back to the string table's `progress`.
  * @attr {boolean} [hide-label] - Suppresses the visible caption while keeping the aria-label.
  *
  * @example
@@ -45,6 +46,8 @@ export class EProgress extends EpaperElement {
   private _stepsGrid: HTMLElement | null = null;
   private _segs: HTMLElement[] = [];
   private _cap: HTMLElement | null = null;
+  /** The `aria-label` this component wrote itself, to tell it from an authored one. */
+  private _ownName: string | null = null;
 
   connectedCallback() {
     if (this._wired) return;
@@ -67,7 +70,21 @@ export class EProgress extends EpaperElement {
     patchAttr(this, 'aria-valuemin', '0');
     patchAttr(this, 'aria-valuemax', String(max));
     patchAttr(this, 'aria-valuenow', String(Math.max(0, Math.min(value, max))));
-    patchAttr(this, 'aria-label', label || null);
+    this._patchName(label);
+  }
+
+  /** `label` names the bar; without one, an author's own ARIA name is left alone. */
+  private _patchName(label: string): void {
+    const current = this.getAttribute('aria-label');
+    if (!label) {
+      if (current && current !== this._ownName) return;
+      if (this.hasAttribute('aria-labelledby')) {
+        patchAttr(this, 'aria-label', null);
+        return;
+      }
+    }
+    this._ownName = label || t(this, 'progress');
+    patchAttr(this, 'aria-label', this._ownName);
   }
 
   private _build(): void {

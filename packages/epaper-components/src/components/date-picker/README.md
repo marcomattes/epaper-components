@@ -2,23 +2,36 @@
 
 # `<e-date-picker>`
 
-<p><img alt="e-date-picker screenshot" src="../__tests__/__screenshots__/inputs-datepicker--empty.png" width="480" /></p>
+<p><img alt="e-date-picker screenshot" src="../__tests__/__screenshots__/inputs-datepicker-empty-chromium-linux.png" width="480" /></p>
 
 Single-day picker with a popover month grid.
 
 Form-associated: participates in `<form>` submission and FormData.
 
+In the open grid the arrow keys move by day and week, `Home`/`End` to the
+ends of the week, `PageUp`/`PageDown` by month and with `Shift` by year. A
+day the target month does not have is clamped to its last one.
+
+Since v1.0.1.
+
 > Source: [date-picker.ts](./date-picker.ts)
 
 ## Attributes
 
-| Attribute          | Type      | Default        | Description                                             |
-| ------------------ | --------- | -------------- | ------------------------------------------------------- |
-| `value`            | `string`  | —              | Selected day in `YYYY-MM-DD` format.                    |
-| `placeholder`      | `string`  | `'YYYY-MM-DD'` | Trigger placeholder when no value is set.               |
-| `required`         | `boolean` | —              | Requires a selected date.                               |
-| `required-message` | `string`  | —              | Message reported when no required date is selected.     |
-| `name`             | `string`  | —              | Form field name. Required to participate in `FormData`. |
+| Attribute          | Type      | Default        | Description                                                                                                                                                                                                                                                                                                    |
+| ------------------ | --------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`            | `string`  | —              | Selected day in `YYYY-MM-DD` format.                                                                                                                                                                                                                                                                           |
+| `placeholder`      | `string`  | `'YYYY-MM-DD'` | Trigger placeholder when no value is set.                                                                                                                                                                                                                                                                      |
+| `disabled`         | `boolean` | —              | Disables interaction: the trigger leaves the tab flow, the calendar popover cannot open (and closes if it is open) and no day can be picked. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean` | —              | Requires a selected date.                                                                                                                                                                                                                                                                                      |
+| `required-message` | `string`  | —              | Message reported when no required date is selected.                                                                                                                                                                                                                                                            |
+| `locale`           | `string`  | —              | BCP-47 tag for the weekday, month and day-cell names. Falls back to the nearest `lang`, then the document language. @since v2.0.0                                                                                                                                                                              |
+| `week-start`       | `number`  | `0`            | First column's weekday: 0 = Sunday, 1 = Monday. @since v2.0.0                                                                                                                                                                                                                                                  |
+| `default-value`    | `string`  | —              | Day selected initially, in `YYYY-MM-DD` format. Applied at mount when `value` is absent (since v2.1.0), and restored by a form reset.                                                                                                                                                                          |
+| `name`             | `string`  | —              | Form field name. Required to participate in `FormData`.                                                                                                                                                                                                                                                        |
+| `aria-label`       | `string`  | —              | Accessible name, forwarded to the trigger. (since v2.1.0)                                                                                                                                                                                                                                                      |
+| `aria-labelledby`  | `string`  | —              | Ids naming the control, forwarded like `aria-label`. (since v2.1.0)                                                                                                                                                                                                                                            |
+| `aria-describedby` | `string`  | —              | Ids describing the control, forwarded to the trigger. (since v2.1.0)                                                                                                                                                                                                                                           |
 
 ## Events
 

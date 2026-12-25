@@ -8,6 +8,7 @@
 // and every global listener is checked for teardown on disconnect and
 // re-wiring on reconnect.
 import { describe, it, expect, beforeAll, afterEach } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 beforeAll(async () => {
   await import('../popover/popover');
@@ -2559,5 +2560,334 @@ describe('carrier reactivity · v2.0.0', () => {
     // state of the panel that already owns the key.
     expect(el.querySelectorAll('details')).toHaveLength(1);
     expect(el.querySelector('summary')!.textContent).toContain('First');
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * Structure and overlay regressions · v2.1.0
+ * ------------------------------------------------------------------ */
+
+describe('nested tabs and collapses · v2.1.0', () => {
+  const labels = (tabs: Element): string[] =>
+    [...tabs.querySelectorAll(':scope > .ink-tabs > .ink-tabs__list > button')].map(
+      (b) => b.textContent ?? '',
+    );
+  const nested = `<e-tabs id="outer">
+      <e-tab key="a" label="A"><e-tabs id="inner">
+        <e-tab key="b" label="X">x body</e-tab><e-tab key="y" label="Y">y body</e-tab>
+      </e-tabs></e-tab>
+      <e-tab key="b" label="B">b body</e-tab>
+    </e-tabs>`;
+
+  it('keeps the tabs of a nested e-tabs out of the outer strip', async () => {
+    const outer = mount(nested);
+    const inner = outer.querySelector('#inner')!;
+    expect(labels(outer)).toEqual(['A', 'B']);
+    expect(labels(inner)).toEqual(['X', 'Y']);
+
+    const late = document.createElement('e-tab');
+    late.setAttribute('key', 'z');
+    late.setAttribute('label', 'Z');
+    inner.appendChild(late);
+    await settle();
+    expect(labels(outer)).toEqual(['A', 'B']);
+    expect(labels(inner)).toEqual(['X', 'Y', 'Z']);
+  });
+
+  it('does not switch the outer tab for a click or a key press in the inner strip', async () => {
+    const outer = mount<HTMLElement & { value: string }>(nested);
+    const inner = outer.querySelector<HTMLElement & { value: string }>('#inner')!;
+    // Both strips have a tab keyed "b"; the inner one starts on it.
+    await userEvent.click(inner.querySelectorAll('.ink-tabs__tab')[1]!);
+    expect(inner.value).toBe('y');
+    await userEvent.click(inner.querySelectorAll('.ink-tabs__tab')[0]!);
+    expect(inner.value).toBe('b');
+    expect(outer.value).toBe('a');
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(inner.value).toBe('y');
+    expect(outer.value).toBe('a');
+    expect(inner.checkVisibility()).toBe(true);
+  });
+
+  it('keeps the panels of a nested e-collapse out of the outer stack', async () => {
+    const outer = mount<HTMLElement & { value: string[] }>(`<e-collapse>
+        <e-collapse-panel key="a" heading="A" open>
+          <e-collapse><e-collapse-panel key="x" heading="X">x</e-collapse-panel></e-collapse>
+        </e-collapse-panel>
+        <e-collapse-panel key="b" heading="B">b</e-collapse-panel>
+      </e-collapse>`);
+    const own = (): (string | null)[] =>
+      [
+        ...outer.querySelectorAll(
+          ':scope > .ink-collapse > details > summary .ink-collapse__heading',
+        ),
+      ].map((h) => h.textContent);
+    expect(own()).toEqual(['A', 'B']);
+    await settle();
+    expect(own()).toEqual(['A', 'B']);
+    expect(outer.value).toEqual(['a']);
+  });
+});
+
+describe('tab and panel identifiers · v2.1.0', () => {
+  it('accepts value as an alias for key on e-tab', async () => {
+    // What React renders for `<ETab key="a" value="a">`: `key` never arrives.
+    const el = mount<HTMLElement & { value: string }>(`<e-tabs>
+        <e-tab value="a" label="A">Alpha</e-tab>
+        <e-tab value="b" label="B">Beta</e-tab>
+        <e-tab key="c" value="ignored" label="C">Gamma</e-tab>
+      </e-tabs>`);
+    const seen = record<{ value: string }>(el, 'e-change');
+    const [, second, third] = [...el.querySelectorAll<HTMLElement>('.ink-tabs__tab')];
+    expect(el.value).toBe('a');
+    await userEvent.click(second!);
+    expect(el.querySelectorAll('.ink-tabs__panel')[1]!.checkVisibility()).toBe(true);
+    await userEvent.click(third!);
+    expect(seen).toEqual([{ value: 'b' }, { value: 'c' }]);
+
+    el.querySelectorAll('e-tab')[0]!.setAttribute('value', 'renamed');
+    await settle();
+    expect(el.querySelector<HTMLElement>('.ink-tabs__tab')!.dataset['key']).toBe('renamed');
+  });
+
+  it('accepts value as an alias for key on e-collapse-panel', () => {
+    const el = mount<HTMLElement & { value: string[] }>(`<e-collapse default-open="two">
+        <e-collapse-panel value="one" heading="One">1</e-collapse-panel>
+        <e-collapse-panel value="two" heading="Two">2</e-collapse-panel>
+        <e-collapse-panel key="three" value="x" heading="Three" open>3</e-collapse-panel>
+      </e-collapse>`);
+    expect(el.value).toEqual(['two', 'three']);
+  });
+
+  it('treats disabled="false" and open="false" on a panel as off', () => {
+    const el = mount<HTMLElement & { value: string[] }>(`<e-collapse>
+        <e-collapse-panel key="a" heading="A" open="false" disabled="false">1</e-collapse-panel>
+      </e-collapse>`);
+    expect(el.value).toEqual([]);
+    expect(el.querySelector('summary')!.hasAttribute('aria-disabled')).toBe(false);
+  });
+});
+
+describe('content and items that arrive late · v2.1.0', () => {
+  it('renders content appended to an e-tab after its panel exists', async () => {
+    const el = mount(`<e-tabs><e-tab key="a" label="A"><p>first</p></e-tab></e-tabs>`);
+    const first = el.querySelector('p')!;
+    const late = document.createElement('p');
+    late.textContent = 'second';
+    el.querySelector('e-tab')!.appendChild(late);
+    await settle();
+    expect(late.checkVisibility()).toBe(true);
+    expect([...el.querySelectorAll('.ink-tabs__panel p')]).toEqual([first, late]);
+  });
+
+  const whileDetached = (el: HTMLElement, change: () => void): void => {
+    const parent = el.parentElement!;
+    el.remove();
+    change();
+    parent.appendChild(el);
+  };
+  const append = (el: HTMLElement, tag: string, attrs: Record<string, string>): void => {
+    const item = document.createElement(tag);
+    for (const [name, value] of Object.entries(attrs)) item.setAttribute(name, value);
+    el.appendChild(item);
+  };
+
+  it('renders a collapse panel appended while detached', async () => {
+    const el = mount(
+      `<e-collapse><e-collapse-panel key="a" heading="A">a</e-collapse-panel></e-collapse>`,
+    );
+    const seen = record<{ value: string[] }>(el, 'e-change');
+    whileDetached(el, () => append(el, 'e-collapse-panel', { key: 'b', heading: 'B' }));
+    const summaries = el.querySelectorAll('summary');
+    expect(summaries).toHaveLength(2);
+    await userEvent.click(summaries[1]!);
+    await settle();
+    expect(seen).toEqual([{ value: ['b'] }]);
+  });
+
+  it('renders a dropdown item appended while detached', () => {
+    const el = mount(`<e-dropdown><e-dropdown-item label="A"></e-dropdown-item></e-dropdown>`);
+    whileDetached(el, () => append(el, 'e-dropdown-item', { label: 'B' }));
+    expect([...el.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual([
+      'A',
+      'B',
+    ]);
+  });
+
+  it('renders a floating action appended while detached', () => {
+    const el = mount(
+      `<e-float-button-group><e-fab-item label="A"></e-fab-item></e-float-button-group>`,
+    );
+    whileDetached(el, () => append(el, 'e-fab-item', { label: 'B' }));
+    expect(el.querySelectorAll('button')).toHaveLength(2);
+  });
+
+  it('renders a menu item appended while detached, and leaves an unchanged menu alone', () => {
+    const el = mount(`<e-menu><e-menu-item value="a" label="A">
+        <e-menu-item value="a1" label="A1"></e-menu-item>
+      </e-menu-item></e-menu>`);
+    const nav = el.querySelector('nav')!;
+    whileDetached(el, () => undefined);
+    expect(el.querySelector('nav')).toBe(nav);
+    whileDetached(el, () => append(el, 'e-menu-item', { value: 'b', label: 'B' }));
+    expect(el.querySelectorAll('.ink-menu__btn')).toHaveLength(3);
+  });
+});
+
+describe('slots of nested components · v2.1.0', () => {
+  it('leaves a nested trigger to the popover or dropdown that owns it', () => {
+    const el = mount(`<e-popover heading="Outer">
+        <div><e-popover><button slot="trigger" id="inner-trigger">Inner</button></e-popover></div>
+      </e-popover>`);
+    const trigger = el.querySelector('#inner-trigger')!;
+    expect(trigger.closest('e-popover')).not.toBe(el);
+
+    const menu = mount(`<e-dropdown><e-dropdown-item label="A"></e-dropdown-item>
+        <e-popover><button slot="trigger" id="other-trigger">Other</button></e-popover>
+      </e-dropdown>`);
+    expect(menu.querySelector('#other-trigger')!.closest('e-popover')).not.toBeNull();
+  });
+
+  it('leaves a nested pane to the splitter that owns it', () => {
+    const el = mount(`<e-splitter>
+        <div slot="b"><e-splitter id="in"><i slot="a">ia</i><i slot="b">ib</i></e-splitter></div>
+        <div slot="a">outer a</div>
+      </e-splitter>`);
+    const panes = [...el.querySelectorAll(':scope > .ink-splitter > .ink-splitter__pane')];
+    expect(panes[0]!.textContent).toBe('outer a');
+    expect(panes[1]!.querySelector('#in')!.textContent).toContain('ia');
+  });
+});
+
+describe('e-dropdown dismissal · v2.1.0', () => {
+  const ITEMS = `<button slot="trigger">Menu</button>
+      <e-dropdown-item label="A"></e-dropdown-item>
+      <e-dropdown-item label="B" disabled="false"></e-dropdown-item>`;
+  const menuOf = (el: Element): HTMLElement => el.querySelector<HTMLElement>('[role="menu"]')!;
+
+  it('closes only itself on Escape inside an open dialog', async () => {
+    const dialog = mount(`<e-dialog heading="H" open><e-dropdown>${ITEMS}</e-dropdown></e-dialog>`);
+    const trigger = dialog.querySelector<HTMLElement>('[slot="trigger"]')!;
+    await userEvent.click(trigger);
+    expect(menuOf(dialog).checkVisibility()).toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+    await settle();
+    expect(menuOf(dialog).checkVisibility()).toBe(false);
+    expect(dialog.querySelector('dialog')!.checkVisibility()).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+
+    await userEvent.keyboard('{Escape}');
+    await settle();
+    expect(dialog.hasAttribute('open')).toBe(false);
+  });
+
+  it('closes only itself on Escape inside an open popover', async () => {
+    const popover = mount(
+      `<e-popover open><button slot="trigger">P</button><e-dropdown>${ITEMS}</e-dropdown></e-popover>`,
+    );
+    await userEvent.click(popover.querySelector('e-dropdown [slot="trigger"]')!);
+    await userEvent.keyboard('{Escape}');
+    expect(menuOf(popover).checkVisibility()).toBe(false);
+    expect(popover.hasAttribute('open')).toBe(true);
+    await userEvent.keyboard('{Escape}');
+    expect(popover.hasAttribute('open')).toBe(false);
+  });
+
+  it('closes when focus is tabbed out of the menu', async () => {
+    const wrap = mount(
+      `<div><e-dropdown>${ITEMS}</e-dropdown><button id="next">Next</button></div>`,
+    );
+    await userEvent.click(wrap.querySelector('[slot="trigger"]')!);
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.tab();
+    // Still inside: from the first item to the second.
+    expect(menuOf(wrap).checkVisibility()).toBe(true);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(wrap.querySelector('#next'));
+    expect(menuOf(wrap).checkVisibility()).toBe(false);
+  });
+
+  it('treats disabled="false" as enabled', async () => {
+    const el = mount(`<e-dropdown>${ITEMS}</e-dropdown>`);
+    const seen = record<{ index: number }>(el, 'e-select');
+    await userEvent.click(el.querySelector('[slot="trigger"]')!);
+    await userEvent.click(el.querySelectorAll('[role="menuitem"]')[1]!);
+    expect(seen).toEqual([{ index: 1 }]);
+  });
+});
+
+describe('e-dialog state · v2.1.0', () => {
+  interface Dialog extends HTMLElement {
+    show(): void;
+    close(): void;
+  }
+  const events = (el: HTMLElement): string[] => {
+    const seen: string[] = [];
+    el.addEventListener('e-open', () => seen.push('open'));
+    el.addEventListener('e-close', () => seen.push('close'));
+    return seen;
+  };
+
+  it('stays open after close() and show() in one task', async () => {
+    const el = mount<Dialog>(`<e-dialog heading="H"></e-dialog>`);
+    const seen = events(el);
+    el.show();
+    el.close();
+    el.show();
+    await settle();
+    await settle();
+    expect(seen).toEqual(['open', 'close', 'open']);
+    expect(el.hasAttribute('open')).toBe(true);
+    expect(el.querySelector('dialog')!.checkVisibility()).toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+    await settle();
+    expect(seen).toEqual(['open', 'close', 'open', 'close']);
+    expect(el.querySelector('dialog')!.checkVisibility()).toBe(false);
+  });
+
+  it('comes back closed when open was dropped while detached', () => {
+    const el = mount<Dialog>(`<e-dialog heading="H" open></e-dialog>`);
+    const parent = el.parentElement!;
+    const seen = events(el);
+    el.remove();
+    el.removeAttribute('open');
+    parent.appendChild(el);
+    expect(el.querySelector('dialog')!.checkVisibility()).toBe(false);
+    expect(seen).toEqual(['close']);
+    expect(document.documentElement.style.overflow).not.toBe('hidden');
+  });
+
+  it('does not report a second opening when only the value of open changes', () => {
+    const el = mount<Dialog>(`<e-dialog heading="H" open></e-dialog>`);
+    const seen = events(el);
+    el.setAttribute('open', 'true');
+    expect(seen).toEqual([]);
+    el.setAttribute('open', 'false');
+    el.removeAttribute('open');
+    expect(seen).toEqual(['close']);
+  });
+
+  it('is not closed by the controls or events of what it contains', async () => {
+    const outer = mount<Dialog>(`<e-dialog heading="Outer" static open>
+        <input type="file">
+        <e-dialog id="in" heading="Inner"><button data-close id="done">Done</button></e-dialog>
+      </e-dialog>`);
+    const inner = outer.querySelector<Dialog>('#in')!;
+
+    // A dismissed file picker fires a bubbling, cancelable `cancel`.
+    const cancel = new Event('cancel', { bubbles: true, cancelable: true });
+    outer.querySelector('input')!.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented).toBe(false);
+
+    for (const control of ['.ink-dialog__close', '#done']) {
+      inner.show();
+      await userEvent.click(inner.querySelector(control)!);
+      await settle();
+      expect(inner.hasAttribute('open')).toBe(false);
+      expect(outer.hasAttribute('open')).toBe(true);
+    }
   });
 });

@@ -2,19 +2,21 @@
 
 # `<e-space>`
 
-<p><img alt="e-space screenshot" src="../__tests__/__screenshots__/layout-space--compact.png" width="480" /></p>
+<p><img alt="e-space screenshot" src="../__tests__/__screenshots__/layout-space-compact-chromium-linux.png" width="480" /></p>
 
 Inline-flex container that distributes children with a uniform gap.
+
+Since v1.0.1.
 
 > Source: [space.ts](./space.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `size` | `string` | `'8'` | Pixel gap between children. |
-| `direction` | `'horizontal'\|'vertical'` | `'horizontal'` | Stacking direction. |
-| `wrap` | `boolean` | — | Allow children to wrap onto multiple lines. |
+| Attribute   | Type                       | Default        | Description                                 |
+| ----------- | -------------------------- | -------------- | ------------------------------------------- |
+| `size`      | `string`                   | `'8'`          | Pixel gap between children.                 |
+| `direction` | `'horizontal'\|'vertical'` | `'horizontal'` | Stacking direction.                         |
+| `wrap`      | `boolean`                  | —              | Allow children to wrap onto multiple lines. |
 
 ## Events
 

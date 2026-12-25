@@ -2,22 +2,30 @@
 
 # `<e-barcode>`
 
-<p><img alt="e-barcode screenshot" src="../__tests__/__screenshots__/display-barcode--code128.png" width="480" /></p>
+<p><img alt="e-barcode screenshot" src="../__tests__/__screenshots__/display-barcode-code128-chromium-linux.png" width="480" /></p>
 
 Linear barcode (EAN-13, EAN-8, UPC-A, Code 128) rendered as inline SVG.
+
+Built the same way as `<e-qrcode>`: a self-contained encoder, zero runtime
+dependencies, and output of exactly two shapes — a white background and one
+dark path — so every bar lands on a whole pixel and survives a partial
+refresh without grey edges. A missing check digit is computed; a wrong one
+is reported instead of being silently printed.
+
+Since v2.0.0.
 
 > Source: [barcode.ts](./barcode.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `string` | — | Digits or, for Code 128, any ASCII 32–126 text. |
-| `format` | `'auto'\|'ean13'\|'ean8'\|'upca'\|'code128'` | `'auto'` | Symbology. `auto` picks one from the value's shape. |
-| `height` | `number` | `80` | Bar height in pixels. |
-| `module-width` | `number` | `2` | Width of one narrow bar in pixels. |
-| `quiet-zone` | `number` | `10` | Silent margin either side, in modules. |
-| `show-text` | `boolean` | — | Prints the human-readable line under the bars. |
+| Attribute      | Type                                         | Default  | Description                                         |
+| -------------- | -------------------------------------------- | -------- | --------------------------------------------------- |
+| `value`        | `string`                                     | —        | Digits or, for Code 128, any ASCII 32–126 text.     |
+| `format`       | `'auto'\|'ean13'\|'ean8'\|'upca'\|'code128'` | `'auto'` | Symbology. `auto` picks one from the value's shape. |
+| `height`       | `number`                                     | `80`     | Bar height in pixels.                               |
+| `module-width` | `number`                                     | `2`      | Width of one narrow bar in pixels.                  |
+| `quiet-zone`   | `number`                                     | `10`     | Silent margin either side, in modules.              |
+| `show-text`    | `boolean`                                    | —        | Prints the human-readable line under the bars.      |
 
 ## Events
 

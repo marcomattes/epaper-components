@@ -5,7 +5,55 @@
 // and `parse(s: string)` (used by `formResetCallback` and
 // `formStateRestoreCallback` to turn a string back into `T`).
 
-import { boolAttr, EpaperElement } from './dom';
+import { boolAttr, EpaperElement, patchAttr, randId, upgradeProps } from './dom';
+
+/** Public properties a page or framework may assign before the element upgrades. */
+const UPGRADABLE = [
+  'name',
+  'data',
+  'options',
+  'value',
+  'checked',
+  'disabled',
+  'required',
+  'readOnly',
+] as const;
+
+/** Host attributes that name or describe the control and belong on its inner element. */
+const HOST_ARIA = ['aria-label', 'aria-labelledby', 'aria-describedby'];
+
+/**
+ * Where `focus()` lands, most specific first: the trigger of a popup control,
+ * the chosen radio, a text field ahead of the buttons beside it, the roving tab
+ * stop of a composite, and finally any button.
+ */
+const FOCUS_TARGETS = [
+  '[aria-haspopup]:not(:disabled)',
+  'input[type="radio"]:checked:not(:disabled)',
+  'input:not([type="file"]):not(:disabled), textarea:not(:disabled)',
+  '[tabindex="0"]:not(:disabled)',
+  'button:not(:disabled):not([tabindex="-1"])',
+];
+
+/**
+ * The element that carries the control's role, most specific first. A bare
+ * button is deliberately absent: "Clear" or "Remove" names itself, and giving
+ * it the field's name would hide what it does.
+ */
+const ARIA_TARGETS = [
+  '[aria-haspopup]',
+  '[role="radiogroup"], [role="group"], [role="tree"]',
+  'input:not([type="file"]), textarea',
+  '[role="button"], [role="spinbutton"], canvas',
+];
+
+const firstMatch = (host: Element, selectors: string[]): HTMLElement | null => {
+  for (const selector of selectors) {
+    const match = host.querySelector<HTMLElement>(selector);
+    if (match) return match;
+  }
+  return null;
+};
 
 export abstract class BaseFormControl<T = string> extends EpaperElement {
   static readonly formAssociated = true;
@@ -25,6 +73,16 @@ export abstract class BaseFormControl<T = string> extends EpaperElement {
   private _validationSurfaced = false;
   private _pendingAnchor: HTMLElement | null = null;
 
+  /**
+   * A `value` assigned before the control rendered. It outranks the attribute,
+   * and is kept raw so that a `length` or `max` set after it still applies.
+   */
+  protected _presetValue: T | null = null;
+
+  private _ariaEl: HTMLElement | null = null;
+  /** What {@link syncHostAria} wrote, so it never touches a name the control owns. */
+  private readonly _ariaWritten = new Map<string, string>();
+
   constructor() {
     super();
     // attachInternals is supported in all evergreen browsers since 2022.
@@ -39,6 +97,135 @@ export abstract class BaseFormControl<T = string> extends EpaperElement {
     this.addEventListener('change', surface);
     this.addEventListener('focusout', surface);
     this.addEventListener('invalid', surface);
+
+    this.addEventListener('click', (e) => this._onHostClick(e));
+    // A page can rename a `<label>` without touching this element, so the name
+    // is re-read whenever the user arrives here.
+    this.addEventListener('focusin', () => this.syncHostAria());
+    // Observing from the constructor needs no cooperation from subclasses: the
+    // first record is the subclass rendering its content on connect, later ones
+    // are the host's ARIA attributes changing. The observer watches only `this`
+    // and is collected with it, so there is nothing to tear down.
+    new MutationObserver(() => {
+      this.upgradeProperties();
+      this.syncHostAria();
+    }).observe(this, { childList: true, attributes: true, attributeFilter: HOST_ARIA });
+  }
+
+  /**
+   * Re-assign properties that were set before the element was defined. Such a
+   * value is an own property that shadows the accessor for good, so neither the
+   * form nor the rendered control ever saw it. The base class runs this once
+   * the subclass has rendered; a subclass that needs the value for its first
+   * render calls it at the top of `connectedCallback`.
+   */
+  protected upgradeProperties(): void {
+    upgradeProps(this, UPGRADABLE);
+  }
+
+  /** The `<label>` elements associated with this control. (since v2.1.0) */
+  get labels(): NodeList {
+    return this.internals.labels;
+  }
+
+  /** Focus the inner control; the host itself takes no focus. (since v2.1.0) */
+  override focus(options?: FocusOptions): void {
+    this.focusTarget()?.focus(options);
+  }
+
+  /** The element `focus()` moves to. Override when the default order is wrong. */
+  protected focusTarget(): HTMLElement | null {
+    return firstMatch(this, FOCUS_TARGETS);
+  }
+
+  /** The element that receives the host's name and description. */
+  protected ariaTarget(): HTMLElement | null {
+    return firstMatch(this, ARIA_TARGETS);
+  }
+
+  /** What a click on an associated `<label>` does. A checkbox also toggles. */
+  protected activateFromLabel(): void {
+    this.focus();
+  }
+
+  /**
+   * The browser answers a click on `<label for="host">` with a second click
+   * whose target is the host. A pointer click on the host's own background has
+   * the same target but lies inside its box, and must do nothing.
+   */
+  private _onHostClick(e: MouseEvent): void {
+    if (e.target !== this) return;
+    const box = this.getBoundingClientRect();
+    const inside =
+      e.clientX >= box.left &&
+      e.clientX <= box.right &&
+      e.clientY >= box.top &&
+      e.clientY <= box.bottom;
+    if (e.detail > 0 && inside) return;
+    this.activateFromLabel();
+  }
+
+  /**
+   * The name given from outside: the host's `aria-label`, or else the text of
+   * its `<label>`s. Labels are skipped when the control renders a `label` of
+   * its own, which already names it.
+   */
+  protected hostName(): string {
+    const explicit = this.getAttribute('aria-label');
+    if (explicit || this.getAttribute('label')) return explicit ?? '';
+    return [...this.labels].map((label) => this._labelText(label)).join(' ');
+  }
+
+  /** Text of `label`, minus this control's own content when the label wraps it. */
+  private _labelText(label: Node): string {
+    const walker = document.createTreeWalker(
+      label,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      (node) => (node === this ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    );
+    let text = '';
+    while (walker.nextNode()) {
+      if (walker.currentNode.nodeType === Node.TEXT_NODE) text += walker.currentNode.nodeValue;
+    }
+    return text.replaceAll(/\s+/g, ' ').trim();
+  }
+
+  /**
+   * Carry the host's name and description to the element that has the role.
+   * Runs after the first render, when a host ARIA attribute changes, and on
+   * focus. An attribute the control set itself is left alone.
+   */
+  protected syncHostAria(): void {
+    const target = this._ariaEl && this.contains(this._ariaEl) ? this._ariaEl : this.ariaTarget();
+    if (target !== this._ariaEl) {
+      this._ariaEl = target;
+      this._ariaWritten.clear();
+    }
+    if (!target) return;
+
+    this._forwardAria(target, 'aria-label', this.hostName() || null);
+    let labelledby = this.getAttribute('aria-labelledby');
+    // A popup trigger is a button whose text is the current value. Naming it
+    // outright would silence that value, so the text stays part of the name.
+    const current = target.matches('[aria-haspopup]') ? target.querySelector('span') : null;
+    if (current && (labelledby || this._ariaWritten.has('aria-label'))) {
+      target.id ||= randId('e-trigger');
+      current.id ||= randId('e-current');
+      labelledby = `${labelledby || target.id} ${current.id}`;
+    }
+    this._forwardAria(target, 'aria-labelledby', labelledby);
+    this._forwardAria(target, 'aria-describedby', this.getAttribute('aria-describedby'));
+  }
+
+  private _forwardAria(target: HTMLElement, name: string, value: string | null): void {
+    const current = target.getAttribute(name);
+    if (current !== null && current !== this._ariaWritten.get(name)) {
+      this._ariaWritten.delete(name);
+      return;
+    }
+    patchAttr(target, name, value);
+    if (value === null) this._ariaWritten.delete(name);
+    else this._ariaWritten.set(name, value);
   }
 
   /** Allow constraint violations to be shown, and paint any pending one. */
@@ -89,6 +276,39 @@ export abstract class BaseFormControl<T = string> extends EpaperElement {
   }
   set name(v: string) {
     this.setAttribute('name', v);
+  }
+
+  /**
+   * Mirrors the `disabled` attribute. Presence alone disables a form-associated
+   * element, so `disabled="false"` reads as `true`. (since v2.1.0)
+   */
+  get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+  set disabled(v: boolean) {
+    this._reflectBool('disabled', this.disabled, v);
+  }
+
+  /** Mirrors the `required` attribute. (since v2.1.0) */
+  get required(): boolean {
+    return boolAttr(this, 'required');
+  }
+  set required(v: boolean) {
+    this._reflectBool('required', this.required, v);
+  }
+
+  /** Mirrors the `readonly` attribute. (since v2.1.0) */
+  get readOnly(): boolean {
+    return boolAttr(this, 'readonly');
+  }
+  set readOnly(v: boolean) {
+    this._reflectBool('readonly', this.readOnly, v);
+  }
+
+  private _reflectBool(name: string, current: boolean, next: boolean): void {
+    if (current === !!next) return;
+    if (next) this.setAttribute(name, '');
+    else this.removeAttribute(name);
   }
 
   /** Form-control value. Persisted to ElementInternals via `serialize`. */
@@ -225,27 +445,29 @@ export abstract class BaseFormControl<T = string> extends EpaperElement {
   /**
    * Optional hook for subclasses whose `serialize()` returns `FormData`
    * (multi-value controls such as `<e-checkbox-group>` or `<e-upload>`).
-   * Default throws to surface unimplemented BFCache restore paths.
+   * The default keeps the current value: the browser calls this during a
+   * restore, where a throw reaches nobody but the page's error handler.
    */
   protected parseFormData(_fd: FormData): T {
-    throw new Error(
-      `${this.constructor.name}: parseFormData() not implemented for FormData restore.`,
-    );
+    return this._value;
   }
 
   /**
    * Optional hook for subclasses whose `serialize()` returns `File`
-   * (e.g. single-file `<e-upload>`). Default throws.
+   * (e.g. single-file `<e-upload>`). The default keeps the current value.
    */
   protected parseFile(_file: File): T {
-    throw new Error(`${this.constructor.name}: parseFile() not implemented for File restore.`);
+    return this._value;
   }
 
   /** Restore from autofill / back-forward cache. */
   formStateRestoreCallback(state: string | File | FormData | null): void {
     if (state == null) return;
-    if (typeof state === 'string') this.value = this.parse(state);
-    else if (state instanceof FormData) this.value = this.parseFormData(state);
-    else if (state instanceof File) this.value = this.parseFile(state);
+    if (typeof state === 'string') {
+      this.value = this.parse(state);
+      return;
+    }
+    const restored = state instanceof FormData ? this.parseFormData(state) : this.parseFile(state);
+    if (restored !== this._value) this.value = restored;
   }
 }

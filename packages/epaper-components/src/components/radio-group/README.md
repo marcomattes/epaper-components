@@ -2,24 +2,40 @@
 
 # `<e-radio-group>`
 
-<p><img alt="e-radio-group screenshot" src="../__tests__/__screenshots__/inputs-radiogroup--horizontal.png" width="480" /></p>
+<p><img alt="e-radio-group screenshot" src="../__tests__/__screenshots__/inputs-radiogroup-horizontal-chromium-linux.png" width="480" /></p>
 
 Group of radio options sharing a single value.
 
-Reads options from `<e-radio>` children at connect time.
+Reads options from `<e-radio>` children and keeps them live: the authored
+items stay in the light DOM as the source of truth, and a
+`MutationObserver` re-syncs the rendered radios whenever one is added,
+removed, reordered, relabelled or re-valued. Rows keep their DOM identity by
+position, and `checked` is always re-derived from the group's own `value` —
+the same source of truth an attribute-driven update already used — so an
+unrelated option changing never moves the current selection.
+
+Because the items stay put they would otherwise render twice, so each one is
+hidden with an inline `display:none` when it is first wired. `components.css` carries the
+`e-radio { display: none; }` rule that states it; the inline style is what
+holds even where that stylesheet is not loaded.
+
 Form-associated: participates in `<form>` submission and FormData.
+
+Since v1.0.1.
 
 > Source: [radio-group.ts](./radio-group.ts)
 
 ## Attributes
 
-| Attribute          | Type                       | Default        | Description                                             |
-| ------------------ | -------------------------- | -------------- | ------------------------------------------------------- |
-| `value`            | `string`                   | —              | Currently selected option value.                        |
-| `layout`           | `'horizontal'\|'vertical'` | `'horizontal'` | Stacking direction.                                     |
-| `required`         | `boolean`                  | —              | Requires one selected option.                           |
-| `required-message` | `string`                   | —              | Message reported when no required option is selected.   |
-| `name`             | `string`                   | —              | Form field name. Required to participate in `FormData`. |
+| Attribute          | Type                       | Default        | Description                                                                                                                                                                                                              |
+| ------------------ | -------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `value`            | `string`                   | —              | Currently selected option value. When absent, `default-value` and then the first `<e-radio default-checked>` decide the initial selection.                                                                               |
+| `layout`           | `'horizontal'\|'vertical'` | `'horizontal'` | Stacking direction.                                                                                                                                                                                                      |
+| `disabled`         | `boolean`                  | —              | Disables every option: none can be focused or checked. Presence alone disables, per the HTML spec for form-associated elements — `disabled="false"` still disables. Also applied by a surrounding `<fieldset disabled>`. |
+| `required`         | `boolean`                  | —              | Requires one selected option.                                                                                                                                                                                            |
+| `required-message` | `string`                   | —              | Message reported when no required option is selected.                                                                                                                                                                    |
+| `default-value`    | `string`                   | —              | Option value selected at mount when `value` is absent, and restored by a form reset.                                                                                                                                     |
+| `name`             | `string`                   | —              | Form field name. Required to participate in `FormData`.                                                                                                                                                                  |
 
 ## Events
 
@@ -29,10 +45,30 @@ Form-associated: participates in `<form>` submission and FormData.
 
 ## Slots
 
-_None._
+| Slot        | Description                            |
+| ----------- | -------------------------------------- |
+| _(default)_ | Default slot for `<e-radio>` children. |
 
 ## Properties
 
 | Property | Type     | Read-only | Description |
 | -------- | -------- | --------- | ----------- |
 | `value`  | `string` | no        |             |
+
+## `<e-radio>`
+
+Single option entry inside an `<e-radio-group>`.
+
+Acts as a data carrier; the parent renders the actual radio input and hides
+this element. Changing its attributes after mount updates the rendered row.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute         | Type      | Default | Description                                                                                                                                                                                     |
+| ----------------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`           | `string`  | —       | Value contributed when this option is selected.                                                                                                                                                 |
+| `label`           | `string`  | —       | Visible label. Falls back to text content.                                                                                                                                                      |
+| `disabled`        | `boolean` | —       | Makes this single option unselectable and unfocusable while the rest of the group stays usable. Follows the library's boolean-attribute convention, so `disabled="false"` leaves it selectable. |
+| `default-checked` | `boolean` | —       | Selects this option at mount and on form reset when the group has neither `value` nor `default-value`. The first one wins (since v2.1.0).                                                       |

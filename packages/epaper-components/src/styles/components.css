@@ -15,8 +15,9 @@
 /* ============================================================
  * Form control · shared base
  *
- * Focus and error use inset box-shadow — border-width changes
- * cause a 1px layout shift visible on e-paper panels.
+ * Error is an inset box-shadow plus the error hatch, focus is the
+ * library-wide outline outside the frame: neither shifts the
+ * layout, and a field that is both shows both.
  * ============================================================ */
 .ink-control {
   width: 100%;
@@ -28,20 +29,37 @@
   min-height: var(--ink-control-h-lg);
   border: var(--ink-border-width) solid var(--ink-fg);
   box-shadow: inset 0 0 0 0 var(--ink-fg);
-  outline: none;
   box-sizing: border-box;
-}
-.ink-control:focus-visible:not([aria-invalid='true']) {
-  box-shadow: inset 0 0 0 var(--ink-focus-width) var(--ink-fg);
-  outline: none;
 }
 .ink-control[aria-invalid='true'] {
   box-shadow: inset 0 0 0 var(--ink-border-width-error) var(--ink-fg);
 }
+/* The hatch is a band beside the text, not a fill behind it: the rejected
+   value is exactly what the user now has to read, and a full hatch looks like
+   the disabled one. The field-shaped anchors of the composite controls take it
+   too; a radiogroup, a key grid or a canvas would have it run through its
+   content. */
+.ink-control[aria-invalid='true'],
+.ink-select__trigger[aria-invalid='true'],
+.ink-datepicker__trigger[aria-invalid='true'],
+.ink-number__input[aria-invalid='true'] {
+  background-image: var(--ink-hatch-error);
+  background-repeat: no-repeat;
+  background-size: 12px 100%;
+}
 .ink-control[disabled],
 .ink-control[aria-disabled='true'] {
   background-image: var(--ink-hatch-disabled);
+  background-repeat: repeat;
+  background-size: auto;
+  border-style: dashed;
   cursor: not-allowed;
+}
+
+/* The date trigger wraps its placeholder in a span of its own, so it can carry
+   the same slant as `.ink-control::placeholder` further down. */
+.ink-datepicker__trigger span > span {
+  font-style: italic;
 }
 
 /* Composite controls report `aria-invalid` on their own anchor — a select
@@ -171,9 +189,12 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
   outline-style: dashed;
   cursor: not-allowed;
 }
+/* Full ink, because a grey placeholder dithers — so the slant, not the tone,
+   is what tells a suggestion apart from an entered value. */
 .ink-control::placeholder {
   color: var(--ink-fg);
   opacity: 1;
+  font-style: italic;
 }
 
 /* Label/hint/error blocks for form items */
@@ -232,7 +253,6 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
   background: var(--ink-bg);
   color: var(--ink-fg);
   cursor: pointer;
-  outline: none;
   min-height: var(--ink-control-h-lg);
   display: inline-flex;
   align-items: center;
@@ -262,6 +282,17 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
 .ink-btn[aria-disabled='true'] {
   background-image: var(--ink-hatch-disabled);
   cursor: not-allowed;
+}
+/* `--ink-hatch-disabled` draws ink-coloured stripes, which vanish on an
+   ink-coloured ground. An inverted surface takes the paper-coloured hatch and
+   a dashed frame; the padding-box clip is what lets the dashes show. */
+.ink-btn--primary[disabled],
+.ink-btn--primary[aria-disabled='true'],
+.ink-chip[aria-pressed='true'][disabled],
+.ink-toggle input[type='checkbox']:checked:disabled ~ .ink-toggle__track {
+  background-image: var(--ink-hatch-disabled-inverted);
+  background-clip: padding-box;
+  border-style: dashed;
 }
 
 /* ============================================================
@@ -368,13 +399,15 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
   flex-shrink: 0;
   box-sizing: border-box;
 }
+/* Off is all paper, on is all ink. With a solid thumb in the off state, both
+   states were a track with a black left half. */
 .ink-toggle__tick {
+  display: none;
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(50% - 1px);
-  width: 2px;
-  background: var(--ink-fg);
+  top: 8px;
+  bottom: 8px;
+  left: 14px;
+  width: 4px;
 }
 .ink-toggle__thumb {
   position: absolute;
@@ -382,7 +415,7 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
   left: 0;
   width: 28px;
   height: 28px;
-  background: var(--ink-fg);
+  background: var(--ink-bg);
   border: var(--ink-border-width) solid var(--ink-fg);
   box-sizing: border-box;
 }
@@ -397,11 +430,18 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
   background: var(--ink-fg);
 }
 .ink-toggle input[type='checkbox']:checked ~ .ink-toggle__track .ink-toggle__tick {
+  display: block;
   background: var(--ink-bg);
 }
 .ink-toggle input[type='checkbox']:checked ~ .ink-toggle__track .ink-toggle__thumb {
-  background: var(--ink-bg);
   left: 32px;
+}
+.ink-toggle input[type='checkbox']:disabled {
+  cursor: not-allowed;
+}
+.ink-toggle input[type='checkbox']:not(:checked):disabled ~ .ink-toggle__track {
+  background-image: var(--ink-hatch-disabled);
+  border-style: dashed;
 }
 .ink-toggle input[type='checkbox']:focus-visible ~ .ink-toggle__track {
   outline: var(--ink-focus-width) solid var(--ink-fg);
@@ -416,7 +456,7 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
   background: var(--ink-bg);
   color: var(--ink-fg);
 }
-.ink-toggle input[type='checkbox']:checked ~ .ink-toggle__state {
+.ink-toggle__state[data-on] {
   background: var(--ink-fg);
   color: var(--ink-bg);
 }
@@ -492,8 +532,9 @@ e-checkbox-group [role='group'][aria-disabled='true'] {
 .ink-badge[data-variant='dashed'] {
   border-style: dashed;
 }
+/* `sm` tightens the box only: the default already sits on the smallest step of
+   the type scale, and anything below it is unreadable on a panel. */
 .ink-badge[data-size='sm'] {
-  font-size: var(--ink-text-caption);
   padding: 2px 6px;
 }
 .ink-badge[data-size='lg'] {
@@ -734,23 +775,6 @@ e-prose {
 /* ============================================================
  * Layout primitives
  * ============================================================ */
-.ink-flex {
-  display: flex;
-}
-.ink-iflex {
-  display: inline-flex;
-}
-.ink-grid {
-  display: grid;
-}
-.ink-space {
-  display: inline-flex;
-  gap: var(--ink-space-3);
-}
-.ink-space--vertical {
-  flex-direction: column;
-}
-
 .ink-layout {
   display: flex;
   flex-direction: column;
@@ -1021,9 +1045,10 @@ e-text {
 }
 .ink-anchor__link {
   display: block;
-  padding: 10px 14px;
+  padding: 12px 14px;
   text-decoration: none;
   font-size: var(--ink-text-mono);
+  line-height: 20px;
   font-weight: 600;
   background: var(--ink-bg);
   color: var(--ink-fg);
@@ -1048,6 +1073,7 @@ e-toc {
   border: var(--ink-border-width) solid var(--ink-fg);
   padding: 8px 12px;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ink-space-2);
   font-family: var(--ink-mono);
@@ -1109,6 +1135,7 @@ e-toc {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
+  min-height: var(--ink-control-h-md);
   text-align: left;
   font: inherit;
   font-weight: 600;
@@ -1165,6 +1192,9 @@ e-toc {
   display: flex;
   gap: 6px;
   align-items: center;
+  /* The label is a bare text node beside the "required" mark, which only
+     `anywhere` can shrink. */
+  overflow-wrap: anywhere;
 }
 .ink-form-item__required {
   font-family: var(--ink-mono);
@@ -1193,7 +1223,7 @@ e-toc {
   align-items: center;
   justify-content: center;
 }
-.ink-number__btn:active {
+.ink-number__btn:active:not([disabled]) {
   background: var(--ink-fg);
   color: var(--ink-bg);
 }
@@ -1210,7 +1240,6 @@ e-toc {
   min-height: var(--ink-control-h-md);
   background: var(--ink-bg);
   color: var(--ink-fg);
-  outline: none;
   box-sizing: border-box;
   -moz-appearance: textfield;
 }
@@ -1218,9 +1247,6 @@ e-toc {
 .ink-number__input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
-}
-.ink-number__input:focus-visible {
-  box-shadow: inset 0 0 0 var(--ink-focus-width) var(--ink-fg);
 }
 
 /* ============================================================
@@ -1244,6 +1270,17 @@ e-toc {
   color: var(--ink-fg);
   cursor: pointer;
   position: relative;
+}
+/* Stacked options tile at the touch-target pitch: row height plus the gap of
+   their group makes one full target, so neither neighbour covers the other. */
+.ink-radio-group .ink-radio {
+  min-height: calc(var(--ink-control-h-md) - 14px);
+}
+.ink-radio-group--vertical .ink-radio {
+  min-height: calc(var(--ink-control-h-md) - 8px);
+}
+e-checkbox-group .ink-checkbox {
+  min-height: calc(var(--ink-control-h-md) - 10px);
 }
 .ink-radio__dot {
   width: 22px;
@@ -1277,11 +1314,21 @@ e-toc {
 }
 
 /* Segmented (radio buttons) */
+/* The rules between the cells are each cell's own outline shadow, drawn into
+   the flex gap. A `border-left` cannot do this once the strip wraps on a narrow
+   panel: the second row would have no line above it. */
 .ink-segmented {
   display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ink-border-width);
+  max-width: 100%;
+  box-sizing: border-box;
   border: var(--ink-border-width) solid var(--ink-fg);
 }
 .ink-segmented__btn {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  box-shadow: 0 0 0 var(--ink-border-width) var(--ink-fg);
   padding: 10px 16px;
   min-height: var(--ink-control-h-md);
   font-family: var(--ink-sans);
@@ -1292,9 +1339,6 @@ e-toc {
   background: var(--ink-bg);
   color: var(--ink-fg);
   cursor: pointer;
-}
-.ink-segmented__btn + .ink-segmented__btn {
-  border-left: var(--ink-border-width) solid var(--ink-fg);
 }
 .ink-segmented__btn[aria-checked='true'] {
   background: var(--ink-fg);
@@ -1326,10 +1370,6 @@ e-toc {
   gap: 8px;
   cursor: pointer;
   box-sizing: border-box;
-}
-.ink-select__trigger:focus-visible {
-  box-shadow: inset 0 0 0 var(--ink-focus-width) var(--ink-fg);
-  outline: none;
 }
 .ink-select__menu {
   position: absolute;
@@ -1384,6 +1424,11 @@ e-toc {
   z-index: 20;
   max-height: 280px;
 }
+/* An author `display` beats `[hidden] { display: none }` from the UA sheet, so
+   the closed menu stayed on screen over whatever followed it. */
+.ink-cascader__menu[hidden] {
+  display: none;
+}
 .ink-cascader__col {
   list-style: none;
   margin: 0;
@@ -1397,7 +1442,8 @@ e-toc {
 }
 .ink-cascader__item {
   padding: 10px 14px;
-  min-height: 40px;
+  min-height: var(--ink-control-h-md);
+  box-sizing: border-box;
   cursor: pointer;
   font-size: var(--ink-text-mono);
   font-weight: 600;
@@ -1431,6 +1477,8 @@ e-toc {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
+  min-height: var(--ink-control-h-md);
+  box-sizing: border-box;
   font-size: var(--ink-text-mono);
   font-weight: 600;
   cursor: pointer;
@@ -1496,8 +1544,9 @@ e-toc {
   color: var(--ink-fg);
   border: var(--ink-border-width) solid var(--ink-fg);
   z-index: 20;
-  padding: 12px;
-  width: 280px;
+  /* Seven 44px day cells plus frame, capped so it still fits a 320px panel. */
+  padding: 8px;
+  width: min(336px, calc(100vw - 24px));
   box-sizing: border-box;
 }
 .ink-datepicker__nav {
@@ -1532,6 +1581,8 @@ e-toc {
 }
 .ink-datepicker__cell {
   aspect-ratio: 1 / 1;
+  min-height: var(--ink-control-h-md);
+  min-width: 0;
   padding: 0;
   font-family: var(--ink-mono);
   font-size: var(--ink-text-small);
@@ -1560,6 +1611,7 @@ e-toc {
 }
 
 .ink-icon-btn {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -1744,13 +1796,21 @@ e-toc {
   font-family: var(--ink-sans);
   color: var(--ink-fg);
 }
+/* Ticks and scale share the track's grid column, so they span the track and
+   not the value readout beside it. */
 .ink-slider__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--ink-space-3);
+  row-gap: var(--ink-space-2);
+}
+.ink-slider__input,
+.ink-slider__ticks,
+.ink-slider__scale {
+  grid-column: 1;
 }
 .ink-slider__input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   height: 44px;
   margin: 0;
@@ -1806,8 +1866,9 @@ e-toc {
   cursor: not-allowed;
 }
 .ink-slider__value {
-  flex: none;
+  grid-column: 2;
   min-width: 5ch;
+  margin-left: var(--ink-space-3);
   text-align: right;
   font-family: var(--ink-mono);
   font-size: var(--ink-text-h6);
@@ -2040,8 +2101,13 @@ e-signature[data-readonly='true'] .ink-signature__pad {
 /* ============================================================
  * Pagination
  * ============================================================ */
+/* Wraps like `.ink-segmented`, with the same gap-and-shadow rules. */
 .ink-pagination {
   display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--ink-border-width);
+  max-width: 100%;
+  box-sizing: border-box;
   border: var(--ink-border-width) solid var(--ink-fg);
   background: var(--ink-bg);
   font-family: var(--ink-sans);
@@ -2061,8 +2127,9 @@ e-signature[data-readonly='true'] .ink-signature__pad {
   cursor: pointer;
   box-sizing: border-box;
 }
-.ink-pagination__cell + .ink-pagination__cell {
-  border-left: var(--ink-border-width) solid var(--ink-fg);
+.ink-pagination__cell,
+.ink-pagination__summary {
+  box-shadow: 0 0 0 var(--ink-border-width) var(--ink-fg);
 }
 .ink-pagination__cell[aria-current='page'] {
   background: var(--ink-fg);
@@ -2081,7 +2148,6 @@ e-signature[data-readonly='true'] .ink-signature__pad {
   align-items: center;
   height: var(--ink-control-h-md);
   padding: 0 10px;
-  border-left: var(--ink-border-width) solid var(--ink-fg);
   font-family: var(--ink-mono);
   font-size: var(--ink-text-mono);
   color: var(--ink-fg);
@@ -2195,11 +2261,21 @@ e-signature[data-readonly='true'] .ink-signature__pad {
   border: var(--ink-border-width) solid var(--ink-fg);
   background: var(--ink-bg);
 }
+/* Wraps like `.ink-segmented`. Left and top rules only: the selected tab hangs
+   over the bottom border, so a shadow below it would draw into the panel. */
 .ink-tabs__list {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--ink-border-width);
   border-bottom: var(--ink-border-width) solid var(--ink-fg);
 }
 .ink-tabs__tab {
+  max-width: 100%;
+  box-sizing: border-box;
+  box-shadow:
+    calc(var(--ink-border-width) * -1) 0 0 0 var(--ink-fg),
+    0 calc(var(--ink-border-width) * -1) 0 0 var(--ink-fg),
+    calc(var(--ink-border-width) * -1) calc(var(--ink-border-width) * -1) 0 0 var(--ink-fg);
   padding: 12px 18px;
   min-height: var(--ink-control-h-lg);
   font-family: var(--ink-sans);
@@ -2212,9 +2288,6 @@ e-signature[data-readonly='true'] .ink-signature__pad {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-}
-.ink-tabs__tab + .ink-tabs__tab {
-  border-left: var(--ink-border-width) solid var(--ink-fg);
 }
 .ink-tabs__tab[aria-selected='true'] {
   border-bottom: var(--ink-border-width-strong) solid var(--ink-fg);
@@ -2646,6 +2719,22 @@ e-signature[data-readonly='true'] .ink-signature__pad {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Too short for two lines: time and title share one, and the time gives way
+   first — the block's position on the axis already says when it is. */
+.ink-agenda__block[data-compact] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-block: 0;
+}
+.ink-agenda__block[data-compact] .ink-agenda__block-time {
+  flex: 0 999 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ink-agenda__gap .ink-agenda__block-label {
   font-family: var(--ink-mono);
   font-size: var(--ink-text-label);
@@ -2732,7 +2821,6 @@ e-signature[data-readonly='true'] .ink-signature__pad {
   font-size: var(--ink-text-small);
   font-weight: 700;
   cursor: pointer;
-  outline: none;
   min-height: var(--ink-control-h-sm);
   box-sizing: border-box;
 }
@@ -3059,13 +3147,70 @@ e-signature[data-readonly='true'] .ink-signature__pad {
 }
 .ink-table__check {
   width: 36px;
+  height: var(--ink-control-h-md);
   text-align: center;
 }
+/* An <input> takes no pseudo-element, so the box is drawn as background layers
+   inside a full-size target and the negative margin hands the surplus back to
+   the row. The native glyph was grey-framed and 18px small. */
 .ink-table__cb {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--ink-fg);
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--ink-control-h-md);
+  height: var(--ink-control-h-md);
+  margin: calc((18px - var(--ink-control-h-md)) / 2);
+  vertical-align: middle;
+  cursor: pointer;
+  background-color: transparent;
+  background-image:
+    linear-gradient(var(--ink-bg), var(--ink-bg)), linear-gradient(var(--ink-fg), var(--ink-fg));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size:
+    14px 14px,
+    18px 18px;
+}
+.ink-table__cb:checked,
+.ink-table__cb:indeterminate {
+  background-image:
+    linear-gradient(var(--ink-fg), var(--ink-fg)), linear-gradient(var(--ink-bg), var(--ink-bg)),
+    linear-gradient(var(--ink-fg), var(--ink-fg));
+  background-size:
+    8px 8px,
+    14px 14px,
+    18px 18px;
+}
+.ink-table__cb:indeterminate {
+  background-size:
+    10px 2px,
+    14px 14px,
+    18px 18px;
+}
+.ink-table__cb:active {
+  background-image:
+    linear-gradient(var(--ink-fg), var(--ink-fg)), linear-gradient(var(--ink-fg), var(--ink-fg));
+}
+.ink-table__cb:focus-visible {
+  outline: var(--ink-focus-width) solid var(--ink-fg);
+  outline-offset: calc((18px - var(--ink-control-h-md)) / 2 + var(--ink-focus-offset));
+}
+/* The header row is an inverted surface, so its box swaps both inks. */
+.ink-table thead .ink-table__cb {
+  background-image:
+    linear-gradient(var(--ink-fg), var(--ink-fg)), linear-gradient(var(--ink-bg), var(--ink-bg));
+}
+.ink-table thead .ink-table__cb:checked,
+.ink-table thead .ink-table__cb:indeterminate {
+  background-image:
+    linear-gradient(var(--ink-bg), var(--ink-bg)), linear-gradient(var(--ink-fg), var(--ink-fg)),
+    linear-gradient(var(--ink-bg), var(--ink-bg));
+}
+.ink-table thead .ink-table__cb:active {
+  background-image:
+    linear-gradient(var(--ink-bg), var(--ink-bg)), linear-gradient(var(--ink-bg), var(--ink-bg));
+}
+.ink-table thead .ink-table__cb:focus-visible {
+  outline-color: var(--ink-bg);
 }
 .ink-table__sort {
   display: inline-flex;
@@ -3145,7 +3290,7 @@ e-table[sticky-header] .ink-table thead th {
 }
 
 /* ============================================================
- * Statistic ÔÇó KPI value with label and trend
+ * Statistic · KPI value with label and trend
  * ============================================================ */
 .ink-statistic {
   display: flex;
@@ -3596,7 +3741,6 @@ e-status-pill {
   border-style: dashed;
 }
 .ink-status-pill[data-size='sm'] {
-  font-size: var(--ink-text-caption);
   padding: 1px 6px;
 }
 .ink-status-pill[data-size='lg'] {
@@ -3858,7 +4002,7 @@ e-redline {
 }
 
 /* ============================================================
- * Timeline ÔÇó vertical event list
+ * Timeline · vertical event list
  * ============================================================ */
 .ink-timeline {
   list-style: none;
@@ -4054,7 +4198,7 @@ e-redline {
   text-transform: uppercase;
 }
 /* ============================================================
- * Description list ÔÇó key/value pairs
+ * Description list · key/value pairs
  * ============================================================ */
 .ink-desc-list {
   display: grid;
@@ -4112,7 +4256,7 @@ e-redline {
 }
 
 /* ============================================================
- * Affix ÔÇó CSS sticky wrapper
+ * Affix · CSS sticky wrapper
  * ============================================================ */
 .ink-affix {
   position: sticky;
@@ -4121,7 +4265,7 @@ e-redline {
 }
 
 /* ============================================================
- * BackTop ÔÇó floating scroll-to-top button
+ * BackTop · floating scroll-to-top button
  * ============================================================ */
 .ink-back-top {
   position: fixed;
@@ -4148,7 +4292,7 @@ e-redline {
 }
 
 /* ============================================================
- * Watermark ÔÇó tiled background label
+ * Watermark · tiled background label
  * ============================================================ */
 .ink-watermark {
   position: relative;
@@ -4167,7 +4311,7 @@ e-redline {
 }
 
 /* ============================================================
- * Image ÔÇó figure with fallback + caption
+ * Image · figure with fallback + caption
  * ============================================================ */
 .ink-image {
   display: block;
@@ -4219,7 +4363,7 @@ e-redline {
 }
 
 /* ============================================================
- * QR code ÔÇó inline SVG renderer
+ * QR code · inline SVG renderer
  * ============================================================ */
 .ink-qrcode {
   display: inline-block;
@@ -4393,12 +4537,14 @@ e-redline {
   line-height: var(--ink-lh-body);
   box-sizing: border-box;
 }
+/* Border weight is the severity scale here: 2px info/success, 3px warning,
+   4px error. */
 .ink-alert[data-variant='warning'] {
-  border-width: var(--ink-border-width-strong);
+  border-width: var(--ink-border-width-error);
   border-color: var(--ink-warning);
 }
 .ink-alert[data-variant='error'] {
-  border: var(--ink-border-width-error) solid var(--ink-danger);
+  border: var(--ink-border-width-strong) solid var(--ink-danger);
 }
 .ink-alert[data-variant='info'] {
   border-color: var(--ink-info);
@@ -4636,4 +4782,265 @@ e-redline {
 .ink-alert__action[hidden],
 .ink-alert__close[hidden] {
   display: none;
+}
+
+/* ============================================================
+ * Focus ring
+ *
+ * base.css draws the ring for everything inside `.ink-page`; the
+ * components repeat it so they keep one when embedded outside.
+ * ============================================================ */
+.ink-control:focus-visible,
+.ink-btn:focus-visible,
+.ink-link:focus-visible,
+.ink-title__anchor:focus-visible,
+.ink-fab:focus-visible,
+.ink-fab-group > button:focus-visible,
+.ink-back-top:focus-visible,
+.ink-splitter__handle:focus-visible,
+.ink-anchor__link:focus-visible,
+.ink-breadcrumb a:focus-visible,
+.ink-menu__btn:focus-visible,
+.ink-pagination__cell:focus-visible,
+.ink-tabs__tab:focus-visible,
+.ink-number__btn:focus-visible,
+.ink-number__input:focus-visible,
+.ink-segmented__btn:focus-visible,
+.ink-select__trigger:focus-visible,
+.ink-select__option:focus-visible,
+.ink-cascader__item:focus-visible,
+.ink-datepicker__trigger:focus-visible,
+.ink-datepicker__cell:focus-visible,
+.ink-calendar__cell:focus-visible,
+.ink-timepicker__step:focus-visible,
+.ink-timepicker__cell:focus-visible,
+.ink-upload:focus-visible,
+.ink-icon-btn:focus-visible,
+.ink-redline__toggle:focus-visible,
+.ink-alert__close:focus-visible,
+.ink-dialog__close:focus-visible {
+  outline: var(--ink-focus-width) solid var(--ink-fg);
+  outline-offset: var(--ink-focus-offset);
+}
+/* The dialog header is an inverted surface: an ink ring would vanish in it. */
+.ink-dialog__close:focus-visible {
+  outline-color: var(--ink-bg);
+}
+/* Today carries an outline of its own, which would otherwise mask the ring. */
+.ink-datepicker__cell[data-today='true']:not([aria-selected='true']):focus-visible,
+.ink-calendar__cell[data-today='true']:not([aria-selected='true']):focus-visible {
+  outline: var(--ink-focus-width) solid var(--ink-fg);
+  outline-offset: var(--ink-focus-offset);
+}
+
+/* ============================================================
+ * Pressed feedback
+ *
+ * With no hover state and a slow refresh this is the only sign
+ * that a tap registered: a control inverts while it is held, and
+ * one that is already inverted flips back.
+ * ============================================================ */
+.ink-link:active,
+.ink-anchor__link:active,
+.ink-breadcrumb a:active,
+.ink-menu__btn:active,
+.ink-tabs__tab:active,
+.ink-segmented__btn:active,
+.ink-cascader__item:active,
+.ink-tree__row:active,
+.ink-redline__toggle:active,
+.ink-pagination__cell:active:not([disabled]):not(.ink-pagination__gap),
+.ink-chip:active:not([disabled]),
+.ink-tag__close:active:not([disabled]),
+.ink-icon-btn:active:not([disabled]),
+.ink-dropdown__item:active:not([disabled]),
+.ink-calendar__cell:active:not([disabled]),
+.ink-datepicker__cell:active:not([disabled]),
+.ink-timepicker__step:active:not([disabled]),
+.ink-rating__group:not([aria-readonly='true']) .ink-rating__symbol:active:not([disabled]),
+.ink-collapse__panel:not([data-disabled]) .ink-collapse__summary:active,
+.ink-select__trigger:active:not([aria-disabled='true']),
+.ink-select__option:active:not([aria-disabled='true']),
+.ink-datepicker__trigger:active:not([aria-disabled='true']),
+.ink-upload:active:not([aria-disabled='true']),
+.ink-checkbox:active input:not(:disabled) ~ .ink-checkbox__box,
+.ink-radio:active input:not(:disabled) ~ .ink-radio__dot {
+  background: var(--ink-fg);
+  color: var(--ink-bg);
+}
+.ink-anchor__link[aria-current='true']:active,
+.ink-menu__btn[aria-current='page']:active,
+.ink-segmented__btn[aria-checked='true']:active,
+.ink-cascader__item[aria-selected='true']:active,
+.ink-tree__row[aria-selected='true']:active,
+.ink-redline__toggle[aria-pressed='true']:active,
+.ink-table__sort:active,
+.ink-pagination__cell[aria-current='page']:active:not([disabled]):not(.ink-pagination__gap),
+.ink-chip[aria-pressed='true']:active:not([disabled]),
+.ink-dropdown__item:focus-visible:active:not([disabled]),
+.ink-calendar__cell[aria-selected='true']:active:not([disabled]),
+.ink-datepicker__cell[aria-selected='true']:active:not([disabled]),
+.ink-select__option[aria-selected='true']:active:not([aria-disabled='true']) {
+  background: var(--ink-bg);
+  color: var(--ink-fg);
+}
+.ink-radio:active input:not(:disabled) ~ .ink-radio__dot::before {
+  background: var(--ink-bg);
+}
+.ink-slider__input:active:not([disabled])::-webkit-slider-thumb {
+  background: var(--ink-bg);
+}
+.ink-slider__input:active:not([disabled])::-moz-range-thumb {
+  background: var(--ink-bg);
+}
+.ink-toggle:active input[type='checkbox']:not(:checked):not(:disabled) ~ .ink-toggle__track {
+  background: var(--ink-fg);
+}
+.ink-toggle:active input[type='checkbox']:checked:not(:disabled) ~ .ink-toggle__track {
+  background: var(--ink-bg);
+}
+.ink-toggle:active
+  input[type='checkbox']:checked:not(:disabled)
+  ~ .ink-toggle__track
+  .ink-toggle__tick {
+  background: var(--ink-fg);
+}
+
+/* ============================================================
+ * Hit areas
+ *
+ * Controls drawn smaller than a fingertip get an invisible
+ * `::before` grown to `--ink-control-h-md` on whichever axis falls
+ * short. It takes part in hit-testing but not in layout.
+ * ============================================================ */
+.ink-checkbox,
+.ink-toggle,
+.ink-chip,
+.ink-icon-btn,
+.ink-tag__close,
+.ink-alert__close,
+.ink-dialog__close,
+.ink-number__btn,
+.ink-breadcrumb a,
+.ink-title__anchor,
+.ink-table__sort,
+.ink-tree__expand,
+.ink-tree__check,
+.ink-redline__toggle,
+.ink-splitter__handle,
+.ink-timepicker__step {
+  position: relative;
+}
+.ink-checkbox::before,
+.ink-radio::before,
+.ink-toggle::before,
+.ink-chip::before,
+.ink-icon-btn::before,
+.ink-tag__close::before,
+.ink-alert__close::before,
+.ink-dialog__close::before,
+.ink-number__btn::before,
+.ink-breadcrumb a::before,
+.ink-title__anchor::before,
+.ink-table__sort::before,
+.ink-tree__expand::before,
+.ink-redline__toggle::before,
+.ink-splitter__handle::before {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - var(--ink-control-h-md)) / 2));
+}
+/* The two steps are stacked flush, so each grows away from the other. */
+.ink-timepicker__step::before {
+  content: '';
+  position: absolute;
+  inset: 0 -6px calc(24px - var(--ink-control-h-md));
+}
+.ink-timepicker__step--top::before {
+  inset: calc(24px - var(--ink-control-h-md)) -6px 0;
+}
+
+/* ============================================================
+ * Long content
+ *
+ * A word longer than its box — a German compound at 320px —
+ * breaks instead of running out of the frame. `break-word`, not
+ * `anywhere`: the latter also lowers the min-content size, so a
+ * short label beside a long one would be split mid-word although
+ * there is room for it.
+ * ============================================================ */
+e-badge,
+e-checkbox,
+e-toggle,
+e-status-pill,
+.ink-badge,
+.ink-status-pill,
+.ink-checkbox,
+.ink-toggle,
+.ink-select,
+.ink-breadcrumb {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ink-toggle__state,
+.ink-select__trigger > svg {
+  flex-shrink: 0;
+}
+.ink-title,
+.ink-text,
+.ink-link,
+.ink-badge,
+.ink-label,
+.ink-hint,
+.ink-error,
+.ink-status-pill__label,
+.ink-checkbox > span:not(:first-child),
+.ink-toggle > span:not(:first-child):not(.ink-toggle__state),
+.ink-select__trigger > span,
+.ink-select__option > span,
+.ink-cascader__item > span,
+.ink-dropdown__item > span,
+.ink-menu__btn > span,
+.ink-tabs__tab > span,
+.ink-breadcrumb > *,
+.ink-anchor__link,
+.ink-tree__label,
+.ink-steps__item > div,
+.ink-card__header > *,
+.ink-alert__content,
+.ink-dialog__title,
+.ink-popover__panel,
+.ink-popconfirm__panel,
+.ink-collapse__heading,
+.ink-list__main,
+.ink-desc-list__term,
+.ink-meter__label,
+.ink-event-log__message,
+.ink-timeline__content,
+.ink-upload__file-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.ink-tree__label {
+  flex: 1;
+}
+/* The term keeps its natural width up to half the row, so the value beside it
+   always has a column left. */
+.ink-desc-list:not(.ink-desc-list--vertical) .ink-desc-list__term {
+  min-width: 110px;
+  max-width: 50%;
+}
+/* Side-by-side steps have no room for a label on a phone-sized panel, so they
+   stack. `!important` because the column template is an inline style. */
+@media (max-width: 480px) {
+  .ink-steps--horizontal {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .ink-steps--horizontal .ink-steps__item {
+    min-height: 0;
+  }
+  .ink-steps--horizontal .ink-steps__item + .ink-steps__item {
+    border-top: var(--ink-border-width) solid var(--ink-fg);
+    border-left: 0;
+  }
 }

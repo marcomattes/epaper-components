@@ -1,10 +1,12 @@
 import {
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
   runCleanups,
+  safeUrl,
 } from '../../core/dom';
 import { t } from '../../core/i18n';
 
@@ -64,7 +66,6 @@ export class EBreadcrumb extends EpaperElement {
       nav.className = 'ink-breadcrumb';
       nav.setAttribute('aria-label', t(this, 'breadcrumbLabel'));
       this._nav = nav;
-      this.appendChild(nav);
     }
     this._sync();
     observeItems(this, this._sync, {
@@ -96,6 +97,7 @@ export class EBreadcrumb extends EpaperElement {
   private readonly _sync = (): void => {
     const nav = this._nav;
     if (!nav) return;
+    keepOutput(this, nav, '.ink-breadcrumb');
     const items = this._items();
     const sep = this.getAttribute('separator') || '/';
 
@@ -103,7 +105,7 @@ export class EBreadcrumb extends EpaperElement {
     items.forEach((it, i) => {
       if (it.style.display !== 'none') it.style.display = 'none';
       const last = i === items.length - 1;
-      const href = it.getAttribute('href');
+      const href = safeUrl(it.getAttribute('href'));
       const text = it.getAttribute('title') || it.textContent || '';
       if (href && !last) slots.push({ kind: 'link', text, href });
       else slots.push({ kind: last ? 'current' : 'span', text });
@@ -155,7 +157,7 @@ define('e-breadcrumb', EBreadcrumb);
  * marker and hides this element. Changing its attributes or text after mount
  * updates the rendered trail.
  *
- * @attr {string} [href] - Optional link target. The last item should omit `href` so it renders as the current page.
+ * @attr {string} [href] - Optional link target. The last item should omit `href` so it renders as the current page. With a script-capable scheme (`javascript:`, `vbscript:`, `data:`) the entry renders as plain text.
  * @attr {string} title - Visible label. Falls back to text content when omitted.
  *
  * @example

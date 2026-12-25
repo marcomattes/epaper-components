@@ -610,7 +610,7 @@ focus(options?: FocusOptions) {
     },
     {
       kind: 'p',
-      text: 'EPaper factors this pattern into a `BaseFormControl<T>` base class: subclasses implement `serialize(value)` and `parse(string)`, and inherit association, validation plumbing and all four callbacks. Fourteen input components share it, which is the point — the contract above is exactly the kind of thing that decays when it is reimplemented per control.',
+      text: 'EPaper factors this pattern into a `BaseFormControl<T>` base class: subclasses implement `serialize(value)` and `parse(string)`, and inherit association, validation plumbing and all four callbacks. Eighteen input components share it, which is the point — the contract above is exactly the kind of thing that decays when it is reimplemented per control.',
     },
 
     { kind: 'h2', text: 'Support' },

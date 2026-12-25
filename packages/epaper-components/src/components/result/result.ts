@@ -1,4 +1,4 @@
-import { define, EpaperElement, esc, patchText } from '../../core/dom';
+import { adoptAction, define, EpaperElement, esc, patchText } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 
 type Status = 'success' | 'error' | 'warning' | 'info' | '404';
@@ -45,28 +45,27 @@ export class EResult extends EpaperElement {
   connectedCallback() {
     if (this._wired) return;
     this._wired = true;
-    const action = this.querySelector<HTMLElement>('[slot="action"]');
-    if (action) action.remove();
     const status = this._status();
     const title = this.getAttribute('title') || '';
     const desc = this.getAttribute('description') || '';
+    const shell = document.createElement('div');
     // `status` is narrowed to the closed `Status` union by `_status()`'s
     // `isStatus()` guard — never a free-form string — so it can't carry the
     // characters esc() escapes, and wrapping it would only cost bundle
     // bytes against the size-limit budget.
     // eslint-disable-next-line local/no-unescaped-innerhtml
-    this.innerHTML = `<section class="ink-result" data-status="${status}" role="status">
+    shell.innerHTML = `<section class="ink-result" data-status="${status}" role="status">
       <div class="ink-result__icon" aria-hidden="true">${iconSvg(STATUS_ICON[status], 64)}</div>
       <h2 class="ink-result__title">${esc(title)}</h2>
       ${desc ? `<p class="ink-result__desc">${esc(desc)}</p>` : ''}
       <div class="ink-result__action"></div>
     </section>`;
-    this._root = this.firstElementChild as HTMLElement;
+    const root = shell.firstElementChild as HTMLElement;
+    this._root = root;
     this._iconWrap = this._root.querySelector('.ink-result__icon');
     this._titleEl = this._root.querySelector('.ink-result__title');
     this._descEl = this._root.querySelector('.ink-result__desc');
-    this._actionWrap = this._root.querySelector('.ink-result__action');
-    if (action && this._actionWrap) this._actionWrap.appendChild(action);
+    this._actionWrap = adoptAction(this, root, 'ink-result');
   }
 
   attributeChangedCallback(name: string) {

@@ -36,8 +36,11 @@
   /* ---------- Color (intentionally narrow) ---------- */
   --ink-fg: #000;
   --ink-bg: #fff;
-  --ink-fg-inverted: #fff;
-  --ink-bg-inverted: #000;
+  /* For consumer stylesheets, like the border shorthands below: `components.css`
+   * paints inverted surfaces from the two tokens above, because a value
+   * substituted here on :root would not follow a scoped `--ink-fg` override. */
+  --ink-fg-inverted: var(--ink-bg);
+  --ink-bg-inverted: var(--ink-fg);
 
   /* Semantic colors collapse to monochrome by default. Panel themes may
      replace them, while component shape/icon/hatch cues remain intact. */
@@ -95,6 +98,11 @@
    * every disabled and error hatch drawing black stripes on a black panel —
    * a state cue that disappears is worse than no cue at all. */
   --ink-hatch-disabled: repeating-linear-gradient(45deg, var(--ink-fg) 0 1px, transparent 1px 4px);
+  --ink-hatch-disabled-inverted: repeating-linear-gradient(
+    45deg,
+    var(--ink-bg) 0 1px,
+    transparent 1px 4px
+  );
   --ink-hatch-error: repeating-linear-gradient(45deg, var(--ink-fg) 0 1px, transparent 1px 5px);
   --ink-hatch-cover: repeating-linear-gradient(45deg, var(--ink-bg) 0 2px, var(--ink-fg) 2px 6px);
 }

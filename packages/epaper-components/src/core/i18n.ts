@@ -19,7 +19,8 @@ export interface LocaleStrings {
   stale: string;
   expired: string;
   invalidDate: string;
-  /** `e-meter` band labels. */
+  /** `e-meter` fallback name and band labels. */
+  meter: string;
   bandLow: string;
   bandNormal: string;
   bandHigh: string;
@@ -51,6 +52,9 @@ export interface LocaleStrings {
   allDay: string;
   freeUntil: string;
   now: string;
+  eventConfirmed: string;
+  eventTentative: string;
+  eventCancelled: string;
   /** `e-event-log` severities, acknowledgement chip and empty state. */
   severityInfo: string;
   severityWarning: string;
@@ -100,6 +104,9 @@ export interface LocaleStrings {
   /** `e-qrcode`; `{value}` is substituted. */
   qrCodeFor: string;
   qrCodeError: string;
+  qrCodeEmpty: string;
+  /** `e-image` placeholder. */
+  noImage: string;
   /** `e-title`. */
   linkToSection: string;
   /** `e-upload`. */
@@ -120,6 +127,10 @@ export interface LocaleStrings {
   collapseItem: string;
   /** `e-dialog` dismiss control. */
   close: string;
+  /** `e-alert` dismiss control. */
+  dismiss: string;
+  /** `e-progress` fallback name. */
+  progress: string;
   /** Landmark names for the two navigation components that render a `<nav>`. */
   paginationLabel: string;
   breadcrumbLabel: string;
@@ -153,6 +164,9 @@ export interface LocaleStrings {
   uploadAccepts: string;
   uploadTooLarge: string;
   uploadTooMany: string;
+  uploadWrongType: string;
+  /** `e-upload` per-file remove button and the `e-tag` close button. */
+  remove: string;
   /** `e-status-board`. */
   statusBoardLabel: string;
   noMetrics: string;
@@ -164,12 +178,25 @@ export interface LocaleStrings {
   trendRising: string;
   trendFalling: string;
   trendFlat: string;
-  /** Shared empty state for `e-sparkline` and `e-table`. */
+  /** Shared empty state for `e-sparkline`, `e-table` and `e-empty`. */
   noData: string;
   /** `e-calendar` and `e-date-picker` month steppers and padding cells. */
   previousMonth: string;
   nextMonth: string;
   outsideMonth: string;
+  /** `e-calendar` line above the month name; `{year}` and `{month}` are substituted. */
+  calendarEyebrow: string;
+  /** `e-date-picker` popup name. */
+  chooseDate: string;
+  /** `e-time-picker` cells and stepper buttons. */
+  hours: string;
+  minutes: string;
+  hourUp: string;
+  hourDown: string;
+  minuteUp: string;
+  minuteDown: string;
+  /** `e-select` / `e-cascader` trigger while nothing is selected. */
+  selectPlaceholder: string;
   /** `e-table` selection controls; `{index}` is substituted. */
   selectAllRows: string;
   selectRow: string;
@@ -211,7 +238,8 @@ const BUILT_IN = {
   stale: { en: 'Stale', de: 'Veraltet' },
   expired: { en: 'Expired', de: 'Abgelaufen' },
   invalidDate: { en: 'Invalid date', de: 'Ungültiges Datum' },
-  // `e-meter` band labels.
+  // `e-meter` fallback name and band labels.
+  meter: { en: 'Meter', de: 'Messanzeige' },
   bandLow: { en: 'Low', de: 'Niedrig' },
   bandNormal: { en: 'In range', de: 'Im Bereich' },
   bandHigh: { en: 'High', de: 'Hoch' },
@@ -248,6 +276,9 @@ const BUILT_IN = {
   allDay: { en: 'All day', de: 'Ganztägig' },
   freeUntil: { en: 'Free until', de: 'Frei bis' },
   now: { en: 'Now', de: 'Jetzt' },
+  eventConfirmed: { en: 'confirmed', de: 'bestätigt' },
+  eventTentative: { en: 'tentative', de: 'vorläufig' },
+  eventCancelled: { en: 'cancelled', de: 'abgesagt' },
   // `e-event-log` severities, acknowledgement chip and empty state.
   severityInfo: { en: 'Info', de: 'Info' },
   severityWarning: { en: 'Warning', de: 'Warnung' },
@@ -316,6 +347,9 @@ const BUILT_IN = {
   // `e-qrcode`; `{value}` is substituted.
   qrCodeFor: { en: 'QR code for {value}', de: 'QR-Code für {value}' },
   qrCodeError: { en: 'QR code error', de: 'QR-Code-Fehler' },
+  qrCodeEmpty: { en: 'Empty QR code', de: 'Leerer QR-Code' },
+  // `e-image` placeholder.
+  noImage: { en: 'No image', de: 'Kein Bild' },
   // `e-title`.
   linkToSection: { en: 'Link to this section', de: 'Link zu diesem Abschnitt' },
   // `e-upload`.
@@ -339,6 +373,10 @@ const BUILT_IN = {
   collapseItem: { en: 'Collapse {label}', de: '{label} zuklappen' },
   // `e-dialog` dismiss control.
   close: { en: 'Close', de: 'Schließen' },
+  // `e-alert` dismiss control.
+  dismiss: { en: 'Dismiss', de: 'Ausblenden' },
+  // `e-progress` fallback name.
+  progress: { en: 'Progress', de: 'Fortschritt' },
   // Landmark names for the two navigation components that render a `<nav>`.
   paginationLabel: { en: 'Pagination', de: 'Seitennavigation' },
   breadcrumbLabel: { en: 'Breadcrumb', de: 'Navigationspfad' },
@@ -380,6 +418,12 @@ const BUILT_IN = {
     en: 'At most {max} file(s) allowed.',
     de: 'Höchstens {max} Datei(en) erlaubt.',
   },
+  uploadWrongType: {
+    en: 'File "{name}" is not an accepted type ({types}).',
+    de: 'Die Datei „{name}“ hat keinen zulässigen Typ ({types}).',
+  },
+  // `e-upload` per-file remove button and the `e-tag` close button.
+  remove: { en: 'Remove', de: 'Entfernen' },
   // `e-status-board`.
   statusBoardLabel: { en: 'Status board', de: 'Statustafel' },
   noMetrics: { en: 'No metrics', de: 'Keine Kennzahlen' },
@@ -391,12 +435,25 @@ const BUILT_IN = {
   trendRising: { en: 'Rising', de: 'Steigend' },
   trendFalling: { en: 'Falling', de: 'Fallend' },
   trendFlat: { en: 'Flat', de: 'Gleichbleibend' },
-  // Shared empty state for `e-sparkline` and `e-table`.
+  // Shared empty state for `e-sparkline`, `e-table` and `e-empty`.
   noData: { en: 'No data', de: 'Keine Daten' },
   // `e-calendar` and `e-date-picker` month steppers and padding cells.
   previousMonth: { en: 'Previous month', de: 'Voriger Monat' },
   nextMonth: { en: 'Next month', de: 'Nächster Monat' },
   outsideMonth: { en: 'Outside current month', de: 'Außerhalb des aktuellen Monats' },
+  // `e-calendar` line above the month name; `{year}` and `{month}` are substituted.
+  calendarEyebrow: { en: 'CALENDAR · {year}', de: 'KALENDER · {year}' },
+  // `e-date-picker` popup name.
+  chooseDate: { en: 'Choose date', de: 'Datum auswählen' },
+  // `e-time-picker` cells and stepper buttons.
+  hours: { en: 'Hours', de: 'Stunden' },
+  minutes: { en: 'Minutes', de: 'Minuten' },
+  hourUp: { en: 'Hour up', de: 'Stunde vor' },
+  hourDown: { en: 'Hour down', de: 'Stunde zurück' },
+  minuteUp: { en: 'Minute up', de: 'Minute vor' },
+  minuteDown: { en: 'Minute down', de: 'Minute zurück' },
+  // `e-select` / `e-cascader` trigger while nothing is selected.
+  selectPlaceholder: { en: 'Select…', de: 'Auswählen…' },
   // `e-table` selection controls; `{index}` is substituted.
   selectAllRows: { en: 'Select all rows', de: 'Alle Zeilen auswählen' },
   selectRow: { en: 'Select row {index}', de: 'Zeile {index} auswählen' },
@@ -467,7 +524,8 @@ const RESOLVED = new Map<string, LocaleStrings>();
  * ```
  */
 export function setLocaleStrings(locale: string, strings: Partial<LocaleStrings>): void {
-  const key = locale.toLowerCase();
+  // `resolveLocale()` reads `de_DE` as `de-DE`; register under the same spelling.
+  const key = locale.toLowerCase().replaceAll('_', '-');
   OVERRIDES.set(key, { ...OVERRIDES.get(key), ...strings });
   RESOLVED.clear();
 }

@@ -2,18 +2,20 @@
 
 # `<e-card>`
 
-<p><img alt="e-card screenshot" src="../__tests__/__screenshots__/display-card--default.png" width="480" /></p>
+<p><img alt="e-card screenshot" src="../__tests__/__screenshots__/display-card-default-chromium-linux.png" width="480" /></p>
 
 Container with optional eyebrow, title and action area.
+
+Since v1.0.1.
 
 > Source: [card.ts](./card.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | — | Title rendered in the header. |
-| `eyebrow` | `string` | — | Small label rendered above the title. |
+| Attribute | Type     | Default | Description                           |
+| --------- | -------- | ------- | ------------------------------------- |
+| `title`   | `string` | —       | Title rendered in the header.         |
+| `eyebrow` | `string` | —       | Small label rendered above the title. |
 
 ## Events
 
@@ -21,7 +23,7 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
-| _(default)_ | Default slot for the card body. |
-| `action` | Trailing element rendered in the header (e.g. a button). |
+| Slot        | Description                                              |
+| ----------- | -------------------------------------------------------- |
+| _(default)_ | Default slot for the card body.                          |
+| `action`    | Trailing element rendered in the header (e.g. a button). |

@@ -1,4 +1,4 @@
-import { boolAttr, define, EpaperElement, intAttr, patchAttr } from '../../core/dom';
+import { adoptContent, boolAttr, define, EpaperElement, intAttr, patchAttr } from '../../core/dom';
 import { t } from '../../core/i18n';
 import { slugifyTitle, uniqueSlugId } from '../../core/slug';
 
@@ -45,11 +45,14 @@ export class ETitle extends EpaperElement {
     if (!this._wrap) {
       const level = this._readLevel();
       const h = document.createElement(`h${level}`);
-      while (this.firstChild) h.appendChild(this.firstChild);
-      this.appendChild(h);
+      h.className = `ink-title ink-title--${level}`;
       this._wrap = h;
       this._level = level;
-      h.className = `ink-title ink-title--${level}`;
+      adoptContent(this, () => this._wrap!, {
+        root: '.ink-title',
+        own: (el) => el.classList.contains('ink-title__anchor'),
+        settle: this._onContent,
+      });
     }
     this._syncIdentity();
   }
@@ -68,6 +71,17 @@ export class ETitle extends EpaperElement {
     }
     this._syncIdentity();
   }
+
+  /**
+   * The heading text changed, so a generated id is derived again. Keeping the
+   * old one would leave a title streamed in two chunks with the slug of its
+   * first word.
+   */
+  private readonly _onContent = (): void => {
+    if (this._autoId) this._wrap!.removeAttribute('id');
+    this._autoId = '';
+    this._syncIdentity();
+  };
 
   private _readLevel(): number {
     return Math.min(Math.max(intAttr(this, 'level', 1), 1), 6);

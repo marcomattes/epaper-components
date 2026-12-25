@@ -2,22 +2,25 @@
 
 # `<e-list>`
 
-<p><img alt="e-list screenshot" src="../__tests__/__screenshots__/display-list--default.png" width="480" /></p>
+<p><img alt="e-list screenshot" src="../__tests__/__screenshots__/display-list-default-chromium-linux.png" width="480" /></p>
 
 Structured list with header / footer slots and `<e-list-item>` rows.
 
 Different from a native `<ul>` because items are slot-driven (title,
 description, leading, trailing) and the container owns the framing.
 
+Since v1.0.1.
+
 > Source: [list.ts](./list.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `bordered` | `boolean` | — | Renders an outer 2 px border. |
-| `split` | `boolean` | `true` | Draws a 2 px divider between rows. Set `split="false"` to disable. |
-| `header-title` | `string` | — | Optional header text rendered above the rows. |
+| Attribute      | Type      | Default | Description                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------- | --------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bordered`     | `boolean` | —       | Renders an outer 2 px border.                                                                                                                                                                                                                                                                                                                                                                 |
+| `split`        | `boolean` | `true`  | Draws a 2 px divider between rows. Set `split="false"` to disable.                                                                                                                                                                                                                                                                                                                            |
+| `ordered`      | `boolean` | —       | Renders the row container as an `<ol>` and numbers the rows, for a list whose sequence carries meaning (numbered Bekanntmachungspunkte, procedure steps). Rows keep their `<e-list-item>` identity, so the numbering comes from a CSS counter rather than from native `<li>` markers. Toggling it after mount swaps the container and moves the existing rows across untouched. @since v2.0.0 |
+| `header-title` | `string`  | —       | Optional header text rendered above the rows.                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Events
 
@@ -25,8 +28,29 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
-| _(default)_ | Default slot for `<e-list-item>` children. |
-| `header` | Custom header content (replaces `header-title`). |
-| `footer` | Footer area. |
+| Slot        | Description                                      |
+| ----------- | ------------------------------------------------ |
+| _(default)_ | Default slot for `<e-list-item>` children.       |
+| `header`    | Custom header content (replaces `header-title`). |
+| `footer`    | Footer area.                                     |
+
+## `<e-list-item>`
+
+Single row inside an `<e-list>`.
+
+Since v1.0.1.
+
+### Attributes
+
+| Attribute     | Type     | Default | Description                           |
+| ------------- | -------- | ------- | ------------------------------------- |
+| `title`       | `string` | —       | Primary text.                         |
+| `description` | `string` | —       | Secondary text shown below the title. |
+
+### Slots
+
+| Slot        | Description                                                           |
+| ----------- | --------------------------------------------------------------------- |
+| _(default)_ | Default slot for custom row content (replaces `title`/`description`). |
+| `leading`   | Element rendered before the text (icon, avatar).                      |
+| `trailing`  | Element rendered after the text (action, badge).                      |

@@ -94,6 +94,7 @@ export { EProgress } from './components/progress/progress';
 export { EResult } from './components/result/result';
 export { EList, EListItem } from './components/list/list';
 export { ETable } from './components/table/table';
+export type { ColumnDef } from './components/table/table';
 export { EStatistic } from './components/statistic/statistic';
 export { EPrice } from './components/price/price';
 export { EMeter } from './components/meter/meter';

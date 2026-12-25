@@ -2,30 +2,42 @@
 
 # `<e-button>`
 
-<p><img alt="e-button screenshot" src="../__tests__/__screenshots__/primitives-button--allvariants.png" width="480" /></p>
+<p><img alt="e-button screenshot" src="../__tests__/__screenshots__/primitives-button-allvariants-chromium-linux.png" width="480" /></p>
 
 Primary button with three visual variants.
 
 Children are used as the button label.
 
-Form-associated: when placed inside a `<form>`, `type="submit"` triggers
-`form.requestSubmit()` and `type="reset"` triggers `form.reset()`.
+Renders a native `<button>` that carries `type`, `name`, `value` and the
+`form*` attributes, so `type="submit"` is the form's default button (Enter in
+a field submits), arrives as `event.submitter`, and contributes its
+`name`/`value`. `preventDefault()` on the click cancels the submission.
+
+Since v1.0.1.
 
 > Source: [button.ts](./button.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `variant` | `'primary'\|'secondary'\|'destructive'` | `'secondary'` | Visual style. |
-| `disabled` | `boolean` | — | Disables interaction and dims the control. |
-| `type` | `'button'\|'submit'\|'reset'` | `'button'` | Submit behaviour inside a form. |
-| `autofocus` | `boolean` | — | Focuses the inner button on connect. |
+| Attribute        | Type                                    | Default       | Description                                                                         |
+| ---------------- | --------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
+| `variant`        | `'primary'\|'secondary'\|'destructive'` | `'secondary'` | Visual style.                                                                       |
+| `disabled`       | `boolean`                               | —             | Disables interaction and dims the control.                                          |
+| `type`           | `'button'\|'submit'\|'reset'`           | `'button'`    | Submit behaviour inside a form.                                                     |
+| `formaction`     | `string`                                | —             | Overrides the form's `action`. Only http(s) and relative URLs apply. (since v2.1.0) |
+| `formnovalidate` | `boolean`                               | —             | Submits without constraint validation. (since v2.1.0)                               |
+| `autofocus`      | `boolean`                               | —             | Focuses the inner button on connect.                                                |
+| `name`           | `string`                                | —             | Submitted together with `value` when this button submits the form. (since v2.1.0)   |
+| `value`          | `string`                                | —             | Submitted under `name` when this button submits the form. (since v2.1.0)            |
+| `form`           | `string`                                | —             | Id of the form to act on, when it is not an ancestor. (since v2.1.0)                |
+| `formmethod`     | `string`                                | —             | Overrides the form's `method`. (since v2.1.0)                                       |
+| `formenctype`    | `string`                                | —             | Overrides the form's `enctype`. (since v2.1.0)                                      |
+| `formtarget`     | `string`                                | —             | Overrides the form's `target`. (since v2.1.0)                                       |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event     | Detail                                     | Description                                          |
+| --------- | ------------------------------------------ | ---------------------------------------------------- |
 | `e-click` | `CustomEvent<{originalEvent: MouseEvent}>` | Fired when the button is activated and not disabled. |
 
 ## Slots
@@ -34,7 +46,8 @@ _None._
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `form` | `HTMLFormElement \| null` | yes | The form this button is associated with, if any. |
-| `type` | `'button' \| 'submit' \| 'reset'` | no | Submit behaviour: 'button' (default), 'submit' or 'reset'. |
+| Property   | Type                              | Read-only | Description                                                |
+| ---------- | --------------------------------- | --------- | ---------------------------------------------------------- |
+| `form`     | `HTMLFormElement \| null`         | yes       | The form this button is associated with, if any.           |
+| `type`     | `'button' \| 'submit' \| 'reset'` | no        | Submit behaviour: 'button' (default), 'submit' or 'reset'. |
+| `disabled` | `boolean`                         | no        | Mirrors the `disabled` attribute. (since v2.1.0)           |

@@ -22,23 +22,21 @@ other design decision follows from that constraint, not from taste.
   browser without any build step (`<script type="module">`).
 - An opinionated design system with **CSS custom properties** as its only
   theming surface (tokens under `--ink-*`).
-- A **form-associated custom elements** library: every input, toggle, and
-  picker participates natively in `<form>` submission via
-  `ElementInternals`.
+- A **form-associated custom elements** library: the 18 form controls
+  participate natively in `<form>` submission via `ElementInternals`.
 - Light DOM. **No Shadow DOM** — a deliberate choice so consumers can
   override styles with plain CSS.
 
 **It is _not_:**
 
 - ❗ **Lit-based.** Lit is a `devDependency` for Storybook templating
-  only. Components extend `EpaperElement` — a thin `HTMLElement` subclass
-  that stands in for it when there is no DOM, so every entry point imports
-  in a bare Node process — or `BaseFormControl`, with zero Lit at runtime. Earlier versions listed `"lit"` as a
-  `package.json` keyword; that has been removed.
-- A reactivity framework. Most updates are explicit, surgical DOM mutations
-  via the `patch*` helpers in `core/dom.ts`; components with structural
-  content (`<e-table>` rows, `<e-calendar>`'s grid, `<e-select>`'s options)
-  rebuild their own subtree on a relevant data change instead.
+  only. Components extend `EpaperElement` — `HTMLElement` itself in a
+  browser and an inert stand-in where there is no DOM, so every entry point
+  imports in a bare Node process — or `BaseFormControl`.
+- A reactivity framework. Updates are explicit, surgical DOM mutations via
+  the `patch*` helpers in `core/dom.ts`, including new data on `<e-table>`,
+  `<e-calendar>` and `<e-select>`. Only a structural change, such as another
+  set of table columns, rebuilds a component's own subtree.
 - An animation framework. Animations and transitions are globally
   forbidden inside `.ink-page` via `base.css`.
 
@@ -117,7 +115,7 @@ combined `dist/styles/epaper.min.css`.
 | Custom element tag     | `e-<kebab-case>` (e.g. `e-date-picker`) |
 | Class name             | `E<PascalCase>` (e.g. `EDatePicker`)    |
 | Attribute              | `kebab-case` (e.g. `default-value`)     |
-| Property (on instance) | `camelCase` (e.g. `defaultValue`)       |
+| Property (on instance) | `camelCase` (e.g. `readOnly`)           |
 | Event name             | `e-<verb>` (all `CustomEvent`s)         |
 | CSS custom property    | `--ink-<area>-<role>` (e.g. `--ink-fg`) |
 | CSS class              | `ink-<component>` / `ink-<comp>--<mod>` |
@@ -152,9 +150,7 @@ its underlying control. They are not bugs to be unified away.
 
 README.md carries the full table, including which components fire each one.
 
-The library exports an `EChangeDetail<T>` type alias for the common
-shape:
-
+The library exports an `EChangeDetail<T>` type alias for the common shape.
 `'e-change'` is not a key of `HTMLElementEventMap`, so `addEventListener`
 resolves to its untyped overload and `strict` mode rejects a listener declared
 to take `CustomEvent<…>`. Type the parameter as `Event` and narrow in the body:
@@ -201,11 +197,12 @@ components can extend them:
 
 ```ts
 import { BaseFormControl } from '@marcomattes/epaper-components/core/base-form-control';
-import { define, esc, patchText, onGlobal } from '@marcomattes/epaper-components/core/dom';
+import { define, patchText } from '@marcomattes/epaper-components/core/dom';
 
-export class MyRating extends BaseFormControl<number> {
-  static formAssociated = true;
-  static observedAttributes = ['max'];
+export class MyCounter extends BaseFormControl<number> {
+  static observedAttributes = ['value'];
+  protected override _value = 0;
+  private _output: HTMLOutputElement | null = null;
 
   protected serialize(v: number) {
     return String(v);
@@ -215,11 +212,29 @@ export class MyRating extends BaseFormControl<number> {
   }
 
   connectedCallback() {
-    this.innerHTML = `<output class="ink-rating">${esc(String(this.value))}</output>`;
+    if (this._output) return;
+    this._output = document.createElement('output');
+    this.append(this._output);
+    this.value = this.parse(this.getAttribute('value') ?? '');
+  }
+
+  attributeChangedCallback(_name: string, _old: string | null, next: string | null) {
+    if (this._output) this.value = this.parse(next ?? '');
+  }
+
+  override get value() {
+    return super.value;
+  }
+  override set value(v: number) {
+    super.value = v;
+    if (this._output) patchText(this._output, String(v));
   }
 }
-define('my-rating', MyRating);
+define('my-counter', MyCounter);
 ```
+
+`formAssociated` is inherited; do not redeclare it. This sample is compiled in CI
+by `apps/sample-app/types-check.ts`.
 
 Conventions from `CONTRIBUTING.md` (XSS escaping with `esc()`,
 `onGlobal` cleanup, JSDoc for CEM, light DOM, no motion) apply 1:1 to
@@ -229,31 +244,31 @@ your own components.
 
 ## 5 · Testing model
 
-| Test suite                             | Verifies                                                         | Tests |
-| -------------------------------------- | ---------------------------------------------------------------- | ----- |
-| `__tests__/structural-deep.test.ts`    | Layout, form, list and page-structure components end to end      | 393   |
-| `__tests__/data-media-deep.test.ts`    | Table, media, code and chart components                          | 273   |
-| `__tests__/form-pickers-deep.test.ts`  | Date, time, cascader, tree-select and upload pickers             | 216   |
-| `__tests__/security.test.ts`           | XSS injection through every `esc()` path                         | 202   |
-| `__tests__/display-deep.test.ts`       | Read-only display components and their formatters                | 178   |
-| `__tests__/overlays-nav-deep.test.ts`  | Dialogs, popovers, menus, tabs and the rest of the nav surface   | 169   |
-| `__tests__/form-controls-deep.test.ts` | Text, number, boolean and choice controls                        | 163   |
-| `__tests__/form-association.test.ts`   | `FormData`, reset/restore and constraint validity                | 147   |
-| `__tests__/data-display.test.ts`       | Data-driven rendering from JSON attributes                       | 129   |
-| `__tests__/screenshots.test.ts`        | Pixel visual regression, one story per story module              | 80    |
-| `__tests__/new-components.test.ts`     | The components added in this major                               | 59    |
-| `__tests__/reactivity.test.ts`         | `attributeChangedCallback` updates after mount                   | 55    |
-| `__tests__/cleanup.test.ts`            | The `onGlobal` / `runCleanups` memory-leak pattern               | 28    |
-| `__tests__/refresh-budget.test.ts`     | Mutation, node-churn and dirty-area budgets                      | 14    |
-| `__tests__/theme-packs.test.ts`        | The shipped theme packs against the token registry               | 6     |
-| `core/dom.test.ts`                     | `patch*`, `observeItems`, cleanup registry, `cloneItemBody`      | 98    |
-| `core/tree.test.ts`                    | Shared tree model: checking, expansion, keyboard traversal       | 77    |
-| `core/base-form-control.test.ts`       | The form-associated base, including the paths no component hits  | 63    |
-| `core/format.test.ts`                  | `Intl` wrappers and their non-`Intl` fallbacks                   | 48    |
-| `core/i18n.test.ts`                    | String-table resolution, overrides and interpolation             | 20    |
-| `core/date.test.ts`                    | `parseYMD`, `ymd`, `pad2`                                        | 16    |
-| `core/__ssr__/dom.test.ts`             | Importing every entry point with no DOM globals present          | 4     |
-| Storybook + `@storybook/addon-a11y`    | axe-core (WCAG 2A + 2AA + best practice) over all 84 story files | 361   |
+| Test suite                             | Verifies                                                           |
+| -------------------------------------- | ------------------------------------------------------------------ |
+| `__tests__/structural-deep.test.ts`    | Layout, form, list and page-structure components end to end        |
+| `__tests__/data-media-deep.test.ts`    | Table, media, code and chart components                            |
+| `__tests__/form-pickers-deep.test.ts`  | Date, time, cascader, tree-select and upload pickers               |
+| `__tests__/security.test.ts`           | Escaping of attribute, property and JSON values in rendered markup |
+| `__tests__/display-deep.test.ts`       | Read-only display components and their formatters                  |
+| `__tests__/overlays-nav-deep.test.ts`  | Dialogs, popovers, menus, tabs and the rest of the nav surface     |
+| `__tests__/form-controls-deep.test.ts` | Text, number, boolean and choice controls                          |
+| `__tests__/form-association.test.ts`   | `FormData`, reset/restore and constraint validity                  |
+| `__tests__/data-display.test.ts`       | Data-driven rendering from JSON attributes                         |
+| `__tests__/screenshots.test.ts`        | Pixel visual regression, one story per story module                |
+| `__tests__/new-components.test.ts`     | The components added in 2.0                                        |
+| `__tests__/reactivity.test.ts`         | `attributeChangedCallback` updates after mount                     |
+| `__tests__/cleanup.test.ts`            | The `onGlobal` / `runCleanups` memory-leak pattern                 |
+| `__tests__/refresh-budget.test.ts`     | Mutation, node-churn and dirty-area budgets                        |
+| `__tests__/theme-packs.test.ts`        | The shipped theme packs against the token registry                 |
+| `core/dom.test.ts`                     | `patch*`, `observeItems`, cleanup registry, `cloneItemBody`        |
+| `core/tree.test.ts`                    | Shared tree model: checking, expansion, keyboard traversal         |
+| `core/base-form-control.test.ts`       | The form-associated base, including the paths no component hits    |
+| `core/format.test.ts`                  | `Intl` wrappers and their non-`Intl` fallbacks                     |
+| `core/i18n.test.ts`                    | String-table resolution, overrides and interpolation               |
+| `core/date.test.ts`                    | `parseYMD`, `ymd`, `pad2`                                          |
+| `core/__ssr__/dom.test.ts`             | Importing every entry point with no DOM globals present            |
+| Storybook + `@storybook/addon-a11y`    | axe-core (WCAG 2A + 2AA + best practice) over every story file     |
 
 Visual regression, keyboard navigation and refresh budgets run in CI. Physical
 panel ghosting and waveform selection remain hardware checks because browser
@@ -284,8 +299,8 @@ before any release. The `files` whitelist in `package.json` ships only
 
 ## 7 · Known limitations
 
-These are intentional trade-offs, tracked in `CHANGELOG.md` under
-"Known limitations".
+README.md lists the limitations that affect consumers, in particular
+§ "Known limitations with frameworks". The following concern the project itself.
 
 1. **`<e-kaleido>`** is a hardware-fingerprint visualisation tool
    kept in the public API for demo purposes; it is not a
@@ -304,83 +319,37 @@ These are intentional trade-offs, tracked in `CHANGELOG.md` under
    by CI's pinned Playwright Chromium. Text antialiasing differs between
    Chromium builds, so a local run on a different revision reports diffs CI
    does not see. Regenerate baselines only from the pinned revision.
-5. **`__screenshots__/` has a second population with a different consumer.**
-   The `<category>-<name>--<story>.png` files — double dash, no browser suffix
-   — are not baselines and are never compared. They are the images embedded in
-   the generated component READMEs: `scripts/gen-readmes.mjs` matches them by
-   that exact shape, so the `-chromium-linux` files cannot stand in for them.
-   Deleting one because "nothing compares it" breaks a README.
+   `scripts/gen-readmes.mjs` and the site build reuse them as preview images and
+   skip the ones that show an empty container.
 
 ---
 
 ## 8 · Browser support
 
-| Browser           | Minimum version | Reason                                                |
-| ----------------- | --------------- | ----------------------------------------------------- |
-| Chrome            | 77+             | `attachInternals` and form-associated custom elements |
-| Edge              | 79+             | First Chromium Edge; same engine floor as Chrome      |
-| Firefox           | 98+             | `attachInternals` since 98                            |
-| Safari            | 16.4+           | `formAssociated` and `ElementInternals` support       |
-| Node (build only) | 20+             | LTS through 2026, ES2022 features used in build chain |
+| Browser           | Minimum | Limited by                                              |
+| ----------------- | ------- | ------------------------------------------------------- |
+| Chrome, Edge      | 94      | Class static blocks in the published modules            |
+| Firefox           | 98      | `ElementInternals` and `<dialog>`                       |
+| Safari            | 16.4    | Form-associated custom elements and class static blocks |
+| Node (build only) | 20      | `engines` in `package.json`                             |
 
-No polyfills are shipped. Consumers targeting older browsers should
-load
-[`element-internals-polyfill`](https://www.npmjs.com/package/element-internals-polyfill)
-before any component import.
+No polyfills are shipped, and `element-internals-polyfill` does not lower the
+floor: an older browser already fails to parse the modules.
 
 ---
 
-## 9 · Framework integration (cheatsheet)
+## 9 · Framework integration
 
-For full snippets see the README's "Framework integration" section.
-Quick references:
+README.md § "Framework integration" has the setup for React, Vue, Angular and
+Svelte, the server-rendering order and the limitations. The short version:
 
-### React 19+
-
-```tsx
-import '@marcomattes/epaper-components/button';
-import { useEffect, useRef } from 'react';
-
-function Demo() {
-  const btn = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = btn.current;
-    const onClick = (e: Event) => console.log((e as CustomEvent).detail);
-    el?.addEventListener('e-click', onClick);
-    return () => el?.removeEventListener('e-click', onClick);
-  }, []);
-  return (
-    <e-button ref={btn} variant="primary">
-      Hi
-    </e-button>
-  );
-}
-```
-
-For TSX, augment `JSX.IntrinsicElements`. The shipped `dist/elements.d.ts`
-is a starting point.
-
-### Vue 3
-
-```vue
-<e-input name="email" @e-change="onChange" />
-```
-
-In `vite.config.ts`:
-`compilerOptions.isCustomElement = (tag) => tag.startsWith('e-')`.
-
-### Angular 17+
-
-```ts
-@NgModule({ schemas: [CUSTOM_ELEMENTS_SCHEMA] })
-```
-
-Plus listeners via `(e-change)="…"` (Angular accepts kebab-case events).
-
-### Svelte 5
-
-No configuration needed — Svelte detects custom elements automatically.
-`on:e-change={fn}` is enough.
+| Framework  | Setup                                            | Listening to `e-change`          |
+| ---------- | ------------------------------------------------ | -------------------------------- |
+| React 19   | JSX type augmentation                            | `one-change={fn}`                |
+| React 18   | JSX type augmentation                            | `addEventListener` through a ref |
+| Vue 3      | `isCustomElement: (tag) => tag.startsWith('e-')` | `@e-change="fn"`                 |
+| Angular 17 | `CUSTOM_ELEMENTS_SCHEMA`                         | `(e-change)="fn($event)"`        |
+| Svelte 5   | none                                             | `on:e-change={fn}`               |
 
 ---
 
@@ -394,7 +363,7 @@ No configuration needed — Svelte detects custom elements automatically.
 | What does `patchAttr` / `patchClassModifier` do? | `src/core/dom.ts` (inline JSDoc)                       |
 | What does `BaseFormControl` look like?           | `src/core/base-form-control.ts`                        |
 | Which component fires which event?               | § 3 here, or `dist/custom-elements.json`               |
-| Known limitations?                               | § 7 here, also `CHANGELOG.md`                          |
+| Known limitations?                               | `README.md` § "Framework integration", § 7 here        |
 | Browser support?                                 | § 8 here                                               |
 | React / Vue / Angular setup?                     | § 9 here, full snippets in `README.md`                 |
 | Working with Claude Code in this repo?           | `AGENTS.md`                                            |

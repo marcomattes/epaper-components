@@ -9,7 +9,6 @@
   },
   "scripts": {
     "validate": "node validate.mjs",
-    "validate-browserstack": "browserstack-node-sdk node validate.mjs",
-    "types-check": "tsc -p tsconfig.json"
+    "types-check": "tsc -p tsconfig.json && tsc -p tsconfig.nodenext.json"
   }
 }

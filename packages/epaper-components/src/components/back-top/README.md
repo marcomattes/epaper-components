@@ -2,7 +2,7 @@
 
 # `<e-back-top>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-back-top screenshot" src="../__tests__/__screenshots__/navigation-backtop-default-chromium-linux.png" width="480" /></p>
 
 Floating button that scrolls the window (or a target) to the top.
 
@@ -11,20 +11,22 @@ Hidden until the scroll position passes `visibility-height`. Click triggers
 be overridden through CSS variables `--ink-back-top-bottom` and
 `--ink-back-top-right`.
 
+Since v1.0.1.
+
 > Source: [back-top.ts](./back-top.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `visibility-height` | `number` | `400` | Pixels of scroll required before the button appears. |
-| `label` | `string` | `'Back to top'` | Accessible label on the button. |
-| `target` | `string` | — | CSS selector for a scroll container; defaults to `window`. |
+| Attribute           | Type     | Default         | Description                                                |
+| ------------------- | -------- | --------------- | ---------------------------------------------------------- |
+| `visibility-height` | `number` | `400`           | Pixels of scroll required before the button appears.       |
+| `label`             | `string` | `'Back to top'` | Accessible label on the button.                            |
+| `target`            | `string` | —               | CSS selector for a scroll container; defaults to `window`. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event     | Detail                         | Description                                                                                             |
+| --------- | ------------------------------ | ------------------------------------------------------------------------------------------------------- |
 | `e-click` | `CustomEvent<{value: number}>` | Fired after the scroll-to-top is requested. `value` is the scroll position when the button was pressed. |
 
 ## Slots

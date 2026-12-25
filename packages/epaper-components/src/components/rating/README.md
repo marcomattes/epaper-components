@@ -2,33 +2,43 @@
 
 # `<e-rating>`
 
-<p><img alt="e-rating screenshot" src="../__tests__/__screenshots__/inputs-rating--clearable.png" width="480" /></p>
+<p><img alt="e-rating screenshot" src="../__tests__/__screenshots__/inputs-rating-clearable-chromium-linux.png" width="480" /></p>
 
 Star or smiley rating with touch-sized targets and full keyboard control.
+
+Form-associated: participates in `<form>` submission and FormData. An
+unrated control submits an empty value, so `required` behaves the way it
+does on a native control.
+
+Every symbol is a 48px hit target — a kiosk panel is operated with a thumb,
+often through a protective sheet — and the selected state is a solid fill,
+never a colour change, so it survives a 1-bit refresh.
+
+Since v2.0.0.
 
 > Source: [rating.ts](./rating.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | `0` | Current rating. `0` means unrated. |
-| `max` | `number` | `5` | Number of symbols (1–10). |
-| `glyph` | `'star'\|'smiley'` | `'star'` | Symbol drawn for each step. |
-| `label` | `string` | — | Label rendered above the symbols. |
-| `hint` | `string` | — | Helper text rendered below the symbols. |
-| `readonly` | `boolean` | — | Renders the current rating without accepting input. |
-| `disabled` | `boolean` | — | Disables interaction. Presence alone disables. |
-| `required` | `boolean` | — | Requires a rating of at least 1. |
-| `required-message` | `string` | — | Message reported when `required` is not satisfied. |
-| `allow-clear` | `boolean` | — | Re-selecting the current rating clears it back to `0`. |
-| `default-value` | `number` | — | Rating restored by a form reset. |
-| `name` | `string` | — | Form field name. Required to participate in `FormData`. |
+| Attribute          | Type               | Default  | Description                                                                                   |
+| ------------------ | ------------------ | -------- | --------------------------------------------------------------------------------------------- |
+| `value`            | `number`           | `0`      | Current rating. `0` means unrated.                                                            |
+| `max`              | `number`           | `5`      | Number of symbols (1–10).                                                                     |
+| `glyph`            | `'star'\|'smiley'` | `'star'` | Symbol drawn for each step.                                                                   |
+| `label`            | `string`           | —        | Label rendered above the symbols.                                                             |
+| `hint`             | `string`           | —        | Helper text rendered below the symbols.                                                       |
+| `readonly`         | `boolean`          | —        | Renders the current rating without accepting input.                                           |
+| `disabled`         | `boolean`          | —        | Disables interaction. Presence alone disables.                                                |
+| `required`         | `boolean`          | —        | Requires a rating of at least 1.                                                              |
+| `required-message` | `string`           | —        | Message reported when `required` is not satisfied. Defaults to the string table's `required`. |
+| `allow-clear`      | `boolean`          | —        | Re-selecting the current rating clears it back to `0`.                                        |
+| `default-value`    | `number`           | —        | Rating restored by a form reset.                                                              |
+| `name`             | `string`           | —        | Form field name. Required to participate in `FormData`.                                       |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                         | Description                    |
+| ---------- | ------------------------------ | ------------------------------ |
 | `e-change` | `CustomEvent<{value: number}>` | Fired when the rating changes. |
 
 ## Slots
@@ -37,6 +47,6 @@ _None._
 
 ## Properties
 
-| Property | Type | Read-only | Description |
-| --- | --- | --- | --- |
-| `value` | `number` | no |  |
+| Property | Type     | Read-only | Description |
+| -------- | -------- | --------- | ----------- |
+| `value`  | `number` | no        |             |

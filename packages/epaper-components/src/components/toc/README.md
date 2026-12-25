@@ -2,19 +2,38 @@
 
 # `<e-toc>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-toc screenshot" src="../__tests__/__screenshots__/navigation-toc-default-chromium-linux.png" width="480" /></p>
 
 Auto-generated table of contents, mirrored into an `<e-anchor>`.
+
+Scans `for`'s heading elements between `min-level` and `max-level` — plain
+`<h2>`/`<h3>` inside an `<e-prose>` document as much as an `<e-title>`'s
+rendered heading — and keeps an internal `<e-anchor>` mirrored to them: one
+`<e-anchor-item>` per heading, in document order. That reuses `<e-anchor>`
+for everything past the scan itself — the nav chrome, the scroll-spy, the
+`e-change` event — instead of a second implementation of it here.
+
+A heading without an `id` gets one, using the same slug `<e-title>`'s
+`auto-id` derives (`core/slug.ts`), so a raw `<h2>` inside `<e-prose>`
+becomes a valid jump target without the author hand-writing one.
+
+The scanned root is watched with a `MutationObserver` so headings added,
+removed or retitled after mount stay reflected — the same reactive
+contract `observeItems` gives a component watching its own children, just
+pointed at an external root instead of the host itself, which is why this
+wires the observer by hand rather than calling that helper directly.
+
+Since v2.0.0.
 
 > Source: [toc.ts](./toc.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `for` | `string` | — | Id of the element whose headings are listed. Defaults to the whole document. |
-| `min-level` | `1\|2\|3\|4\|5\|6` | `2` | Lowest heading level included. |
-| `max-level` | `1\|2\|3\|4\|5\|6` | `3` | Highest heading level included. Headings above `min-level` render as a single nested `e-anchor-item` depth, regardless of how many levels apart. |
+| Attribute   | Type               | Default | Description                                                                                                                                      |
+| ----------- | ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `for`       | `string`           | —       | Id of the element whose headings are listed. Defaults to the whole document.                                                                     |
+| `min-level` | `1\|2\|3\|4\|5\|6` | `2`     | Lowest heading level included.                                                                                                                   |
+| `max-level` | `1\|2\|3\|4\|5\|6` | `3`     | Highest heading level included. Headings above `min-level` render as a single nested `e-anchor-item` depth, regardless of how many levels apart. |
 
 ## Events
 

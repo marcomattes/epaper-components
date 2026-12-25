@@ -2,9 +2,21 @@
 
 # `<e-prose>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-prose screenshot" src="../__tests__/__screenshots__/typography-prose-default-chromium-linux.png" width="480" /></p>
 
 Typographic container for rich document content.
+
+Purely a class carrier: the authored markup — `<h2>`, `<p>`, `<ul>`/`<ol>`,
+`<blockquote>`, `<figure>` and `<table>` — is styled through
+`components.css` child selectors, so there is nothing to render and no
+user text is ever interpolated into a template. That also means a nested
+component (`<e-title>`, `<e-image>`, …) keeps working unchanged inside it.
+
+Pair with `<e-toc>` for an auto-generated table of contents: `<e-toc>`
+scans a document's `<h2>`/`<h3>` elements — including plain ones inside an
+`<e-prose>` — and assigns them the same auto-id an `<e-title>` would.
+
+Since v2.0.0.
 
 > Source: [prose.ts](./prose.ts)
 
@@ -18,6 +30,6 @@ _None._
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                                                                          |
+| ----------- | ------------------------------------------------------------------------------------ |
 | _(default)_ | Document body: `<h2>`, `<p>`, `<ul>`, `<ol>`, `<blockquote>`, `<figure>`, `<table>`. |

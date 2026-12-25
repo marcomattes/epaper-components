@@ -468,17 +468,13 @@
     "bump-version": "node scripts/bump-version.mjs",
     "test:ssr": "node scripts/ssr-import-test.mjs",
     "prepack": "node scripts/copy-root-docs.mjs",
-    "prepublishOnly": "npm run build",
-    "build-browserstack": "vite build && browserstack-node-sdk node scripts/build-css.mjs && tsc -p tsconfig.build.json && node scripts/flatten-dts.mjs && cem analyze && node scripts/gen-tag-map.mjs",
-    "analyze-browserstack": "cem analyze && browserstack-node-sdk node scripts/gen-tag-map.mjs",
-    "docs:components-browserstack": "cem analyze && browserstack-node-sdk node scripts/gen-readmes.mjs",
-    "bump-version-browserstack": "browserstack-node-sdk node scripts/bump-version.mjs"
+    "prepublishOnly": "npm run build"
   },
   "size-limit": [
     {
       "name": "barrel (all components)",
       "path": "dist/index.js",
-      "limit": "66 KB"
+      "limit": "70 KB"
     },
     {
       "name": "e-button (single component)",

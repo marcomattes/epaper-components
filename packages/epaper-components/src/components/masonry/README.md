@@ -2,21 +2,23 @@
 
 # `<e-masonry>`
 
-<p><img alt="e-masonry screenshot" src="../__tests__/__screenshots__/layout-masonry--fourcolumns.png" width="480" /></p>
+<p><img alt="e-masonry screenshot" src="../__tests__/__screenshots__/layout-masonry-fourcolumns-chromium-linux.png" width="480" /></p>
 
 CSS-columns based masonry layout for cards of varying height.
 
 CSS selectors apply the configured gap to current and dynamically inserted
 children without observers or JavaScript layout reads.
 
+Since v1.0.1.
+
 > Source: [masonry.ts](./masonry.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `columns` | `string` | `'3'` | Number of columns (forwarded to `column-count`). |
-| `gap` | `string` | `'16'` | Pixel gap between columns and items. |
+| Attribute | Type     | Default | Description                                      |
+| --------- | -------- | ------- | ------------------------------------------------ |
+| `columns` | `string` | `'3'`   | Number of columns (forwarded to `column-count`). |
+| `gap`     | `string` | `'16'`  | Pixel gap between columns and items.             |
 
 ## Events
 

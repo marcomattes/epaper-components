@@ -2,7 +2,7 @@
 
 # `<e-popover>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-popover screenshot" src="../__tests__/__screenshots__/display-popover-default-chromium-linux.png" width="480" /></p>
 
 Click-triggered overlay panel anchored to its trigger.
 
@@ -14,28 +14,65 @@ which is what separates this from `<e-dropdown>` (a list of commands).
 The panel is non-modal and does not trap focus. Reach for `<e-dialog>` when
 the user must deal with the content before continuing.
 
+Since v1.1.0.
+
 > Source: [popover.ts](./popover.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `align` | `'left'\|'right'` | `'left'` | Horizontal alignment relative to the trigger. |
-| `placement` | `'bottom'\|'top'` | `'bottom'` | Side of the trigger the panel opens on. |
-| `heading` | `string` | — | Title rendered above the content and used as the panel's accessible name. |
-| `open` | `boolean` | — | Reflects and controls visibility. |
+| Attribute   | Type              | Default    | Description                                                               |
+| ----------- | ----------------- | ---------- | ------------------------------------------------------------------------- |
+| `align`     | `'left'\|'right'` | `'left'`   | Horizontal alignment relative to the trigger.                             |
+| `placement` | `'bottom'\|'top'` | `'bottom'` | Side of the trigger the panel opens on.                                   |
+| `heading`   | `string`          | —          | Title rendered above the content and used as the panel's accessible name. |
+| `open`      | `boolean`         | —          | Reflects and controls visibility.                                         |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `undefined` | `CustomEvent` |  |
-| `e-open` | `CustomEvent<{value: boolean}>` | Fired after the panel opened. `value` is always `true`. |
+| Event     | Detail                          | Description                                              |
+| --------- | ------------------------------- | -------------------------------------------------------- |
+| `e-open`  | `CustomEvent<{value: boolean}>` | Fired after the panel opened. `value` is always `true`.  |
 | `e-close` | `CustomEvent<{value: boolean}>` | Fired after the panel closed. `value` is always `false`. |
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
-| `trigger` | Element that opens the panel (typically an `<e-button>`). |
-| _(default)_ | Panel content. |
+| Slot        | Description                                               |
+| ----------- | --------------------------------------------------------- |
+| `trigger`   | Element that opens the panel (typically an `<e-button>`). |
+| _(default)_ | Panel content.                                            |
+
+## `<e-popconfirm>`
+
+Inline confirmation bubble anchored to the control that triggers it.
+
+A lighter alternative to `<e-dialog>` for a single destructive action: no
+backdrop, no full-panel refresh, just a small dirty rectangle next to the
+button. That matters on e-paper, where undo is expensive enough that
+confirming a delete is worth more than it is on a desktop, but a full modal
+flash for a one-line question is not.
+
+Since v1.1.0.
+
+### Attributes
+
+| Attribute       | Type              | Default    | Description                                                      |
+| --------------- | ----------------- | ---------- | ---------------------------------------------------------------- |
+| `message`       | `string`          | —          | The question. Rendered as the bubble's body and accessible name. |
+| `confirm-label` | `string`          | `'OK'`     | Label of the confirming button.                                  |
+| `cancel-label`  | `string`          | `'Cancel'` | Label of the dismissing button.                                  |
+| `align`         | `'left'\|'right'` | `'left'`   | Horizontal alignment relative to the trigger.                    |
+| `placement`     | `'bottom'\|'top'` | `'bottom'` | Side of the trigger the bubble opens on.                         |
+| `open`          | `boolean`         | —          | Reflects and controls visibility.                                |
+
+### Events
+
+| Event       | Detail                          | Description                                                                                                       |
+| ----------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `e-confirm` | `CustomEvent<{value: boolean}>` | Fired when the confirming button is activated. `value` is always `true`.                                          |
+| `e-cancel`  | `CustomEvent<{value: boolean}>` | Fired when the bubble is dismissed by the cancel button, `Escape` or an outside click. `value` is always `false`. |
+
+### Slots
+
+| Slot      | Description                                                |
+| --------- | ---------------------------------------------------------- |
+| `trigger` | Element that opens the bubble (typically an `<e-button>`). |

@@ -5,9 +5,12 @@ import {
   EpaperElement,
   patchAttr,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
+import { reflectJson } from '../../core/json-prop';
 import { TreeView, collectSubtree, parseTreeAttr } from '../../core/tree';
+import type { TreeViewConfig } from '../../core/tree';
 import type { TreeNode } from '../../core/types';
 
 type CheckState = 'true' | 'false' | 'mixed';
@@ -51,26 +54,33 @@ function glyphForCheckState(state: CheckState): string {
  * <e-tree checkable data='[{"value":"src","label":"src","children":[{"value":"a","label":"app.ts"}]}]' default-expanded="src"></e-tree>
  */
 export class ETree extends EpaperElement {
-  static readonly observedAttributes = ['data', 'value', 'checked'];
+  static readonly observedAttributes = ['data', 'value', 'checked', 'checkable', 'selectable'];
 
   private _built = false;
   private _view: TreeView | null = null;
+  /** Shared with the view by reference, so a mode change applies to later rows. */
+  private readonly _config: TreeViewConfig = {
+    renderRowExtra: (row, node) => {
+      // The row's content includes the expander, whose own label leaked into
+      // the name: "Expand src src" instead of "src".
+      row.setAttribute('aria-label', node.label);
+      this._renderCheckbox(row, node.value);
+    },
+    onActivate: (value) => this._activate(value),
+    onToggle: (value, expanded) => {
+      this.dispatchEvent(
+        new CustomEvent('e-expand', { detail: { value, expanded }, bubbles: true }),
+      );
+    },
+  };
   private _checked = new Set<string>();
   private _order: string[] = [];
 
   connectedCallback() {
     if (!this._built) {
-      const selectionAttr = !this._checkable() && this._selectable() ? 'aria-selected' : null;
-      this._view = new TreeView(this, {
-        selectionAttr,
-        renderRowExtra: (row, node) => this._renderCheckbox(row, node),
-        onActivate: (value) => this._activate(value),
-        onToggle: (value, expanded) => {
-          this.dispatchEvent(
-            new CustomEvent('e-expand', { detail: { value, expanded }, bubbles: true }),
-          );
-        },
-      });
+      upgradeProps(this, ['data']);
+      this._config.selectionAttr = this._selectionAttr();
+      this._view = new TreeView(this, this._config);
       this._loadData();
       this._view.setExpanded(
         (this.getAttribute('default-expanded') || '').split(',').filter(Boolean),
@@ -103,7 +113,22 @@ export class ETree extends EpaperElement {
     } else if (name === 'checked') {
       this._seedChecked();
       this._syncAllCheckMarks();
+    } else {
+      this._syncMode();
     }
+  }
+
+  /**
+   * Nodes as objects (since v2.1.0). Assign an array of
+   * `{value, label, children?}` nodes or a JSON string; it is reflected to the
+   * `data` attribute. Mutating the returned array does not re-render — assign
+   * it again.
+   */
+  get data(): TreeNode[] {
+    return this._view?.data ?? parseTreeAttr(this, ['data']).data;
+  }
+  set data(v: TreeNode[] | string | null | undefined) {
+    reflectJson(this, 'data', v);
   }
 
   /** Values of every fully checked node, in document order. */
@@ -126,6 +151,27 @@ export class ETree extends EpaperElement {
     return boolAttr(this, 'selectable');
   }
 
+  private _selectionAttr(): 'aria-selected' | null {
+    return !this._checkable() && this._selectable() ? 'aria-selected' : null;
+  }
+
+  /** Apply `checkable` / `selectable` to the rows already on screen. */
+  private _syncMode(): void {
+    const selectionAttr = this._selectionAttr();
+    this._config.selectionAttr = selectionAttr;
+    for (const row of this._view!.rows()) {
+      const value = row.dataset['value'] ?? '';
+      patchAttr(row, 'aria-selected', selectionAttr && String(value === this.value));
+      if (!this._checkable()) {
+        row.querySelector('.ink-tree__check')?.remove();
+        patchAttr(row, 'aria-checked', null);
+      } else if (!row.querySelector('.ink-tree__check')) {
+        this._renderCheckbox(row, value);
+      }
+    }
+    this._syncAllCheckMarks();
+  }
+
   private _loadData(): void {
     const { data, source, error } = parseTreeAttr(this, ['data']);
     this._view!.setData(data);
@@ -146,13 +192,14 @@ export class ETree extends EpaperElement {
     this._recomputeAncestors();
   }
 
-  private _renderCheckbox(row: HTMLElement, node: TreeNode): void {
+  private _renderCheckbox(row: HTMLElement, value: string): void {
     if (!this._checkable()) return;
     const box = document.createElement('span');
     box.className = 'ink-tree__check';
-    box.dataset['check'] = node.value;
+    box.dataset['check'] = value;
     box.setAttribute('aria-hidden', 'true');
-    row.appendChild(box);
+    // `null` — append — while the row is being built and has no label yet.
+    row.insertBefore(box, row.querySelector('.ink-tree__label'));
   }
 
   /** Derived state of a node: fully checked, partially checked, or not. */

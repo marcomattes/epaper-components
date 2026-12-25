@@ -2,19 +2,21 @@
 
 # `<e-divider>`
 
-<p><img alt="e-divider screenshot" src="../__tests__/__screenshots__/layout-divider--allvariants.png" width="480" /></p>
+<p><img alt="e-divider screenshot" src="../__tests__/__screenshots__/layout-divider-allvariants-chromium-linux.png" width="480" /></p>
 
 Visual separator with optional label and orientation.
+
+Since v1.0.1.
 
 > Source: [divider.ts](./divider.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `variant` | `'solid'\|'dashed'` | `'solid'` | Line style. |
-| `orientation` | `'horizontal'\|'vertical'` | `'horizontal'` | Layout direction. |
-| `label` | `string` | — | Inline label rendered centered on the line (horizontal only). |
+| Attribute     | Type                       | Default        | Description                                                   |
+| ------------- | -------------------------- | -------------- | ------------------------------------------------------------- |
+| `variant`     | `'solid'\|'dashed'`        | `'solid'`      | Line style.                                                   |
+| `orientation` | `'horizontal'\|'vertical'` | `'horizontal'` | Layout direction.                                             |
+| `label`       | `string`                   | —              | Inline label rendered centered on the line (horizontal only). |
 
 ## Events
 

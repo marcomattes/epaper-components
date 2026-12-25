@@ -5,10 +5,13 @@ import { label as i18nLabel, t } from '../../core/i18n';
 /** `''` for a nullish assignment — a `set` accessor cannot take a default. */
 const nonNull = (value: string): string => value ?? '';
 
+/** Attributes that only affect rendered text or the pad's accessible name. */
+const TEXT_ATTRS = new Set(['label', 'hint', 'clear-label', 'fallback-text', 'aria-label']);
+
 /** Decode a `data:image/png;base64,...` URL into the bytes of a PNG file. */
 function dataUrlToFile(dataUrl: string, name: string): File | null {
   const comma = dataUrl.indexOf(',');
-  if (!dataUrl.startsWith('data:') || comma === -1) return null;
+  if (!dataUrl.startsWith('data:image/') || comma === -1) return null;
   try {
     const binary = atob(dataUrl.slice(comma + 1));
     const bytes = Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
@@ -58,6 +61,7 @@ export class ESignature extends BaseFormControl {
     'hint',
     'clear-label',
     'fallback-text',
+    'aria-label',
     'readonly',
     'disabled',
     'required',
@@ -75,15 +79,24 @@ export class ESignature extends BaseFormControl {
   private _dirty = false;
   private _restored: File | null = null;
   private _restoredUrl = '';
+  /** The image still loading for the current value; `null` once it is painted or obsolete. */
+  private _pending: HTMLImageElement | null = null;
 
   disconnectedCallback() {
     // A BFCache-restored file holds a blob URL alive for the page's whole
     // lifetime otherwise — nothing else revokes it once the element is gone.
-    this._dropRestored();
+    // The file itself stays: moving the element disconnects it too, and
+    // `connectedCallback` gives the file a fresh URL.
+    if (!this._restored) return;
+    this._pending = null;
+    URL.revokeObjectURL(this._restoredUrl);
   }
 
   connectedCallback() {
-    if (this._wired) return;
+    if (this._wired) {
+      if (this._restored) this.value = this.parseFile(this._restored);
+      return;
+    }
     this._wired = true;
     const root = document.createElement('div');
     root.className = 'ink-signature';
@@ -124,6 +137,8 @@ export class ESignature extends BaseFormControl {
     this._syncTexts();
     this._paintSurface();
     this._syncValidity();
+    // Assigned before the first connect, when there was no pad to paint on.
+    if (this._value) this._drawImage(this._value);
 
     // Pointer listeners live on the canvas, so they are collected with the
     // element; pointer capture keeps a stroke alive outside its bounds
@@ -153,7 +168,7 @@ export class ESignature extends BaseFormControl {
       this._paintSurface();
       return;
     }
-    if (name === 'label' || name === 'hint' || name === 'clear-label' || name === 'fallback-text') {
+    if (TEXT_ATTRS.has(name)) {
       this._syncTexts();
       return;
     }
@@ -186,7 +201,6 @@ export class ESignature extends BaseFormControl {
   /** Wipe the pad and clear the value. Fires `e-change` when something was drawn. */
   clear(): void {
     const had = this._dirty;
-    this._dropRestored();
     this._clearSurface();
     this._setValue('', had);
   }
@@ -244,6 +258,8 @@ export class ESignature extends BaseFormControl {
     if (!this._interactive() || !this._canvas) return;
     e.preventDefault();
     this._drawing = true;
+    // An image that lands now would wipe the stroke being drawn.
+    this._pending = null;
     this._canvas.setPointerCapture(e.pointerId);
     const { x, y } = this._point(e);
     this._ctx!.beginPath();
@@ -290,6 +306,9 @@ export class ESignature extends BaseFormControl {
 
   private _setValue(next: string, notify: boolean): void {
     this._value = next;
+    // Whatever was loading or restored has just been superseded.
+    this._pending = null;
+    this._dropRestored();
     if (!next) this._dirty = false;
     this.internals.setFormValue(this.serialize(next));
     this._syncValidity();
@@ -301,10 +320,20 @@ export class ESignature extends BaseFormControl {
   private _drawImage(source: string): void {
     if (!this._ctx || !this._canvas) return;
     const image = new Image();
+    this._pending = image;
     image.onload = () => {
+      // Cleared, resized or replaced while the image was still decoding.
+      if (this._pending !== image) return;
+      this._pending = null;
       this._clearSurface();
       this._ctx!.drawImage(image, 0, 0, this._canvas!.width, this._canvas!.height);
       this._dirty = true;
+    };
+    image.onerror = () => {
+      if (this._pending !== image) return;
+      // Not an image: a value the pad cannot show is no signature.
+      this._clearSurface();
+      this._setValue('', false);
     };
     image.src = source;
   }
@@ -358,11 +387,7 @@ export class ESignature extends BaseFormControl {
     patchAttr(this._hintEl!, 'hidden', hint ? null : '');
     patchText(this._clearBtn!, i18nLabel(this, 'clear-label', 'clear'));
     patchAttr(this._canvas!, 'role', 'img');
-    patchAttr(
-      this._canvas!,
-      'aria-label',
-      label || this.getAttribute('aria-label') || t(this, 'signaturePad'),
-    );
+    patchAttr(this._canvas!, 'aria-label', label || this.hostName() || t(this, 'signaturePad'));
 
     const fallback = i18nLabel(this, 'fallback-text', 'signatureUnavailable');
     patchText(this._fallback!, fallback);
@@ -388,7 +413,13 @@ export class ESignature extends BaseFormControl {
   }
 
   private _syncValidity(): void {
-    this.applyRequiredValidity(!!this._value, this._canvas ?? undefined, t(this, 'required'));
+    // Judged by what would be submitted: a string that yields no file leaves a
+    // required field empty.
+    this.applyRequiredValidity(
+      this.serialize(this._value) !== null,
+      this._canvas ?? undefined,
+      t(this, 'required'),
+    );
   }
 }
 

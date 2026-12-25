@@ -2,25 +2,33 @@
 
 # `<e-redline>`
 
-<!-- No screenshot found. Run the screenshots test to generate one. -->
+<p><img alt="e-redline screenshot" src="../__tests__/__screenshots__/display-redline-changed-chromium-linux.png" width="480" /></p>
 
 Word-level diff between two text versions, with `<ins>`/`<del>` markup.
+
+Paragraphs (blank-line separated) are compared by position; an edited
+paragraph is shown as a single row with a word-level diff inside it, an
+added or removed paragraph as a whole `<ins>`/`<del>` row. Inserting or
+removing a paragraph mid-document shifts the pairing for everything after
+it — edit paragraphs in place for the most legible result.
+
+Since v2.0.0.
 
 > Source: [redline.ts](./redline.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `before` | `string` | — | Previous text version. |
-| `after` | `string` | — | Current text version. |
-| `label` | `string` | — | Accessible comparison label. |
-| `changes-only` | `boolean` | — | Shows only the changed paragraphs. Reactive; also toggled by the built-in button, which fires `e-change`. |
+| Attribute      | Type      | Default | Description                                                                                               |
+| -------------- | --------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `before`       | `string`  | —       | Previous text version.                                                                                    |
+| `after`        | `string`  | —       | Current text version.                                                                                     |
+| `label`        | `string`  | —       | Accessible comparison label.                                                                              |
+| `changes-only` | `boolean` | —       | Shows only the changed paragraphs. Reactive; also toggled by the built-in button, which fires `e-change`. |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                          | Description                                                                               |
+| ---------- | ------------------------------- | ----------------------------------------------------------------------------------------- |
 | `e-change` | `CustomEvent<{value: boolean}>` | Fired when the "changes only" button is toggled. `value` is the new `changes-only` state. |
 
 ## Slots

@@ -2,7 +2,7 @@
 
 # `<e-chip>`
 
-<p><img alt="e-chip screenshot" src="../__tests__/__screenshots__/inputs-chip--default.png" width="480" /></p>
+<p><img alt="e-chip screenshot" src="../__tests__/__screenshots__/inputs-chip-default-chromium-linux.png" width="480" /></p>
 
 Selectable label, often used for filters or quick choices.
 
@@ -10,23 +10,25 @@ Children are used as the chip text. A chip toggles `selected` on click and
 fires `e-change`. Distinct from `<e-tag>` (which is a removable label) and
 `<e-badge>` (which is purely decorative).
 
+Since v1.0.1.
+
 > Source: [chip.ts](./chip.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `selected` | `boolean` | — | Visually marks the chip as active. |
-| `disabled` | `boolean` | — | Disables interaction. |
+| Attribute  | Type      | Default | Description                        |
+| ---------- | --------- | ------- | ---------------------------------- |
+| `selected` | `boolean` | —       | Visually marks the chip as active. |
+| `disabled` | `boolean` | —       | Disables interaction.              |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
+| Event      | Detail                          | Description                                        |
+| ---------- | ------------------------------- | -------------------------------------------------- |
 | `e-change` | `CustomEvent<{value: boolean}>` | Fired on click. `value` is the new selected state. |
 
 ## Slots
 
-| Slot | Description |
-| --- | --- |
+| Slot        | Description                      |
+| ----------- | -------------------------------- |
 | _(default)_ | Default slot for the chip label. |

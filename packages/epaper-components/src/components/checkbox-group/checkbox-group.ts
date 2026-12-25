@@ -3,13 +3,16 @@ import {
   boolAttr,
   define,
   EpaperElement,
+  keepOutput,
   observeItems,
   patchAttr,
   patchText,
+  randId,
   runCleanups,
 } from '../../core/dom';
 import { t } from '../../core/i18n';
 import { BaseFormControl } from '../../core/base-form-control';
+import { describeRequired, requiredNote } from '../../core/required-note';
 
 /** Rendered `<label>`/`<input>` pair for a single `<e-cbox-option>`. */
 interface CboxRow {
@@ -38,8 +41,11 @@ interface CboxRow {
  *
  * Form-associated: each selected option is appended to FormData under `name`.
  *
- * @attr {string} [value] - Comma-separated list of selected option values. Reactive.
- * @attr {string} [name] - Form field name. Required to participate in `FormData`.
+ * @attr {string} [value] - Comma-separated list of selected option values. Reactive. An option whose
+ *   own value contains a comma is recognised as a whole, so `value="Doe, J,b"` selects `Doe, J` and `b`.
+ * @attr {string} [default-value] - Same format as `value`. Selected at mount when `value` is absent,
+ *   and restored by a form reset.
+ * @attr {string} [name] - Form field name. Required to participate in `FormData`. Reactive.
  * @attr {'horizontal'|'vertical'} [layout='vertical'] - Stacking direction. Reactive.
  * @attr {boolean} [disabled] - Disables every option: none can be focused or toggled. Presence
  *   alone disables, per the HTML spec for form-associated elements — `disabled="false"` still
@@ -60,6 +66,7 @@ interface CboxRow {
 export class ECheckboxGroup extends BaseFormControl {
   static readonly observedAttributes = [
     'value',
+    'name',
     'layout',
     'disabled',
     'required',
@@ -68,19 +75,49 @@ export class ECheckboxGroup extends BaseFormControl {
 
   private _wired = false;
   private _container: HTMLDivElement | null = null;
+  private _note: HTMLElement | null = null;
   private readonly _rows: CboxRow[] = [];
+  /**
+   * The user's own selection, or `null` while `_value` is authoritative. The
+   * comma-separated string cannot tell `["Doe, J"]` from `["Doe", " J"]`, so a
+   * selection made in the UI is kept as the array it was.
+   */
+  private _picked: string[] | null = null;
 
   private _syncFormValue(values: string[]): void {
     const name = this.getAttribute('name');
-    if (!name) {
-      this.internals.setFormValue(values.join(','));
-      this._syncValidity(values);
-      return;
-    }
+    this.internals.setFormValue(name ? ECheckboxGroup._entries(name, values) : values.join(','));
+    this._syncValidity(values);
+  }
+
+  private static _entries(name: string, values: string[]): FormData {
     const fd = new FormData();
     for (const v of values) fd.append(name, v);
-    this.internals.setFormValue(fd);
-    this._syncValidity(values);
+    return fd;
+  }
+
+  /** Currently selected option values. */
+  private _selection(): string[] {
+    return this._picked ?? this._split(this._value);
+  }
+
+  /**
+   * Split a comma-separated list, preferring the longest run of segments that
+   * matches an authored option's value. Segments matching no option are kept.
+   */
+  private _split(list: string): string[] {
+    const known = new Set(this._items().map((item) => item.getAttribute('value') ?? ''));
+    const parts = list.split(',');
+    const out: string[] = [];
+    let start = 0;
+    while (start < parts.length) {
+      let end = parts.length;
+      while (end > start + 1 && !known.has(parts.slice(start, end).join(','))) end--;
+      const value = parts.slice(start, end).join(',');
+      if (value) out.push(value);
+      start = end;
+    }
+    return out;
   }
 
   connectedCallback() {
@@ -94,19 +131,18 @@ export class ECheckboxGroup extends BaseFormControl {
       container.style.gap = '10px';
       container.style.flexWrap = 'wrap';
       this._container = container;
-      this.appendChild(container);
+      this._note = requiredNote(randId('ink-cbox-required'));
 
-      this._value = (this.getAttribute('value') || '').split(',').filter(Boolean).join(',');
-      this._sync();
-    } else {
-      this._sync();
+      const initial = this.getAttribute('value') ?? this.getAttribute('default-value') ?? '';
+      this._value = this._split(initial).join(',');
     }
+    this._sync();
     this._applyDisabled();
     this.addEventListener('change', this._onChange);
     addCleanup(this, () => this.removeEventListener('change', this._onChange));
     observeItems(this, this._sync, {
       attributeFilter: ['value', 'label', 'disabled'],
-      isOutput: (n) => this._container?.contains(n) ?? false,
+      isOutput: (n) => !!this._container?.contains(n) || !!this._note?.contains(n),
     });
   }
 
@@ -143,6 +179,7 @@ export class ECheckboxGroup extends BaseFormControl {
   private readonly _onChange = (): void => {
     if (this._disabled) return;
     const v = [...this.querySelectorAll<HTMLInputElement>('input:checked')].map((i) => i.value);
+    this._picked = v;
     this._value = v.join(',');
     this.setAttribute('value', this._value);
     this._syncFormValue(v);
@@ -155,9 +192,12 @@ export class ECheckboxGroup extends BaseFormControl {
       const next = v ?? '';
       if (next === this._value) return;
       this._value = next;
-      const set = new Set(next.split(',').filter(Boolean));
+      this._picked = null;
+      const set = new Set(this._selection());
       for (const row of this._rows) row.input.checked = set.has(row.input.value);
       this._syncFormValue([...set]);
+    } else if (name === 'name') {
+      this._syncFormValue(this._selection());
     } else if (name === 'layout') {
       if (this._container) {
         this._container.style.flexDirection =
@@ -166,7 +206,7 @@ export class ECheckboxGroup extends BaseFormControl {
     } else if (name === 'disabled') {
       this._applyDisabled();
     } else if (name === 'required' || name === 'required-message') {
-      this._syncValidity(this._value.split(',').filter(Boolean));
+      this._syncValidity(this._selection());
     }
   }
 
@@ -180,8 +220,10 @@ export class ECheckboxGroup extends BaseFormControl {
   private readonly _sync = (): void => {
     const container = this._container;
     if (!container) return;
+    keepOutput(this, container, 'div[role="group"]');
+    keepOutput(this, this._note!, 'span[id^="ink-cbox-required"]');
     const items = this._items();
-    const selected = new Set(this._value.split(',').filter(Boolean));
+    const selected = new Set(this._selection());
     const disabledAll = this._disabled;
 
     while (this._rows.length > items.length) this._rows.pop()!.label.remove();
@@ -249,11 +291,8 @@ export class ECheckboxGroup extends BaseFormControl {
 
   protected serialize(v: string): FormData | string {
     const name = this.getAttribute('name');
-    const values = (v ?? '').split(',').filter(Boolean);
-    if (!name) return values.join(',');
-    const fd = new FormData();
-    for (const item of values) fd.append(name, item);
-    return fd;
+    const values = this._split(v ?? '');
+    return name ? ECheckboxGroup._entries(name, values) : values.join(',');
   }
   protected parse(s: string): string {
     return s;
@@ -267,11 +306,11 @@ export class ECheckboxGroup extends BaseFormControl {
    * selection whether or not the attribute moved.
    */
   protected override resetValue(): void {
-    const dflt = (this.getAttribute('default-value') ?? '').split(',').filter(Boolean).join(',');
+    const dflt = this._split(this.getAttribute('default-value') ?? '').join(',');
+    this._picked = null;
     this._value = dflt;
     this.setAttribute('value', dflt);
     this._sync();
-    this._syncValidity(dflt.split(',').filter(Boolean));
   }
 
   protected override parseFormData(fd: FormData): string {
@@ -283,8 +322,14 @@ export class ECheckboxGroup extends BaseFormControl {
       .join(',');
   }
 
+  /** ARIA allows no `aria-required` on `role="group"`, so the description says it. */
+  protected override syncHostAria(): void {
+    if (!this._container || !this._note) return;
+    describeRequired(this, this._container, this._note, () => super.syncHostAria());
+  }
+
   private _syncValidity(values: string[]): void {
-    this._container?.setAttribute('aria-required', String(boolAttr(this, 'required')));
+    this.syncHostAria();
     this.applyRequiredValidity(
       values.length > 0,
       this._container ?? undefined,

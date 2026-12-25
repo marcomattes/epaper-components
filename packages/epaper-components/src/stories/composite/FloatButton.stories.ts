@@ -26,7 +26,7 @@ const meta: Meta = {
       <e-float-button
         icon=${args.icon || 'plus'}
         label=${args.label || 'Add'}
-        ?primary=${args.primary !== false}
+        primary=${String(args.primary !== false)}
       ></e-float-button>
     </div>
   `,
@@ -51,6 +51,7 @@ export const Secondary: Story = {
     await checkA11y(canvasElement);
     const btn = canvasElement.querySelector('e-float-button');
     expect(btn).toBeInTheDocument();
+    expect(btn?.querySelector('button')).toHaveClass('ink-fab--secondary');
   },
 };
 

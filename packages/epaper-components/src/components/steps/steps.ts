@@ -1,6 +1,7 @@
 import {
   define,
   EpaperElement,
+  keepOutput,
   numAttr,
   observeItems,
   patchAttr,
@@ -134,8 +135,6 @@ export class ESteps extends EpaperElement {
     this._orientation = horiz ? 'horizontal' : 'vertical';
     const ol = document.createElement('ol');
     ol.className = horiz ? 'ink-steps ink-steps--horizontal' : 'ink-steps';
-    if (this._ol) this._ol.replaceWith(ol);
-    else this.appendChild(ol);
     this._ol = ol;
     this._rows = [];
     this._sync();
@@ -144,6 +143,7 @@ export class ESteps extends EpaperElement {
   private readonly _sync = (): void => {
     const ol = this._ol;
     if (!ol) return;
+    keepOutput(this, ol, '.ink-steps');
     const items = this._items();
     const horiz = this._orientation !== 'vertical';
     const current = numAttr(this, 'current', 0);

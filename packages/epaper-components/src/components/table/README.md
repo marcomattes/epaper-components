@@ -2,35 +2,81 @@
 
 # `<e-table>`
 
-<p><img alt="e-table screenshot" src="../__tests__/__screenshots__/display-table--default.png" width="480" /></p>
+<p><img alt="e-table screenshot" src="../__tests__/__screenshots__/display-table-default-chromium-linux.png" width="480" /></p>
 
-Data grid with header, optional sort and row-selection.
+Data grid with header, optional sort, row-selection and keyed row diffing.
 
 Sort is **static**: clicking the header toggles `none → asc → desc → none`
 and emits `e-sort`. The component never re-orders rows itself — owners
 decide whether to re-fetch or sort client-side. This keeps e-paper
 refreshes deterministic.
 
+### Row diffing
+
+A `data` change never rebuilds the table. Rows are matched by key —
+`row-key` names the column that carries a stable identity, and without it
+the row index is the key. Matched rows keep their `<tr>`, their cells are
+patched with `patchText`/`patchAttr`, new rows are inserted, dropped rows
+removed, and re-ordered rows moved with `insertBefore` rather than
+recreated. A `columns` change that keeps the same keys in the same order — a
+new title, width, alignment or format — patches the cells in place too. Only
+a change to the set of columns, `selectable` or `row-key` — structural and
+rare — rebuilds the table, because those alter the cell grid itself.
+The point is the polling case: a panel re-reading `data` every few seconds
+repaints the cells that actually changed instead of flashing a full GC16.
+
+### Selection
+
+`selected` and `e-select` speak row indices. With `row-key` set the selection
+itself belongs to the records: when `data` is re-sorted, filtered or extended,
+`selected` is rewritten to the indices the same records now have, without
+firing `e-select`. Without `row-key` the indices stay where they are.
+
+### Cell status
+
+A column may declare `type: 'status'`. Its value is written to the `<td>`
+as a `data-status` token (`ok | warning | critical | offline | neutral`)
+while the cell text stays the author's own wording. This was chosen over a
+row-level `_status` field because the reported gap is per-cell — an
+industrial dashboard flags one metric in a row, not the whole row — and
+over any markup-bearing option because rendering HTML from `data` would be
+an XSS vector. The visual cue is supplied entirely by `components.css`
+keyed on `[data-status]`; nothing is interpolated into the DOM as markup.
+
+Since v1.0.1.
+
 > Source: [table.ts](./table.ts)
 
 ## Attributes
 
-| Attribute | Type | Default | Description |
-| --- | --- | --- | --- |
-| `columns` | `string` | — | JSON array of column definitions: `[{key, title, sortable?, align?, width?}]`. |
-| `data` | `string` | — | JSON array of row objects keyed by `column.key`. |
-| `selectable` | `boolean` | — | Renders a leading column of row checkboxes. |
-| `selected` | `string` | — | Comma-separated row indices (0-based) that appear selected. |
-| `sort` | `string` | — | Current sort indicator as `key:asc` or `key:desc`. Reflects on header click. |
-| `empty-text` | `string` | `'No data'` | Caption for the empty state. |
+| Attribute       | Type      | Default | Description                                                                                                                                                                         |
+| --------------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columns`       | `string`  | —       | JSON array of column definitions: `[{key, title, sortable?, align?, width?, format?, currency?, precision?, type?}]`. The `columns` property takes the array itself (since v2.1.0). |
+| `data`          | `string`  | —       | JSON array of row objects keyed by `column.key`. The `data` property takes the array itself (since v2.1.0).                                                                         |
+| `row-key`       | `string`  | —       | Column key whose value identifies a row across `data` updates, for its DOM node and its selection. Defaults to the row index.                                                       |
+| `selectable`    | `boolean` | —       | Renders a leading column of row checkboxes.                                                                                                                                         |
+| `selected`      | `string`  | —       | Comma-separated row indices (0-based) that appear selected. Reflects user selection, and follows the records when `row-key` is set.                                                 |
+| `sort`          | `string`  | —       | Current sort indicator as `key:asc` or `key:desc`. Reflects on header click.                                                                                                        |
+| `empty-text`    | `string`  | —       | Caption for the empty state. Defaults to the string table's `noData` ("No data").                                                                                                   |
+| `caption`       | `string`  | —       | Renders a semantic `<caption>` as the table's accessible name.                                                                                                                      |
+| `max-height`    | `string`  | —       | Any CSS length; makes the host scroll vertically at that height.                                                                                                                    |
+| `sticky-header` | `boolean` | —       | Pins the header row while the body scrolls. Needs `max-height`. CSS-only.                                                                                                           |
 
 ## Events
 
-| Event | Detail | Description |
-| --- | --- | --- |
-| `e-sort` | `CustomEvent<{key: string, direction: 'asc'\|'desc'\|'none'}>` | Header sort button clicked. |
-| `e-select` | `CustomEvent<{value: number[]}>` | Row selection changed. `value` is the new list of selected indices. |
+| Event      | Detail                                                         | Description                                                                                             |
+| ---------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `e-error`  | `CustomEvent<{error: Error, source: 'columns' \| 'data'}>`     | Fired when `columns` or `data` is not a JSON array. The table falls back to `[]` for it. (since v2.1.0) |
+| `e-sort`   | `CustomEvent<{key: string, direction: 'asc'\|'desc'\|'none'}>` | Header sort button clicked.                                                                             |
+| `e-select` | `CustomEvent<{value: number[]}>`                               | Row selection changed. `value` is the new list of selected indices.                                     |
 
 ## Slots
 
 _None._
+
+## Properties
+
+| Property  | Type          | Read-only | Description                                                                                                                                                                  |
+| --------- | ------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `data`    | `Row[]`       | no        | Rows as objects (since v2.1.0). Assign an array or a JSON string; it is reflected to the `data` attribute. Mutating the returned array does not re-render — assign it again. |
+| `columns` | `ColumnDef[]` | no        | Column definitions as objects (since v2.1.0), reflected to the `columns` attribute like data.                                                                                |

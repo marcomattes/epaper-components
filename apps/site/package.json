@@ -10,9 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/inline-site-css.mjs && node scripts/build-site-routes.mjs",
-    "build-browserstack": "vite build && browserstack-node-sdk node scripts/inline-site-css.mjs && node scripts/build-site-routes.mjs",
     "preview": "vite preview",
-    "pages:index": "node scripts/gen-pages-index.mjs",
-    "pages:index-browserstack": "browserstack-node-sdk node scripts/gen-pages-index.mjs"
+    "pages:index": "node scripts/gen-pages-index.mjs"
   }
 }

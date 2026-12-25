@@ -11,8 +11,6 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build -o ../../storybook-static",
     "browserstack:serve": "node scripts/serve-static.mjs ../../storybook-static 6006",
-    "browserstack:serve-browserstack": "browserstack-node-sdk node scripts/serve-static.mjs ../../storybook-static 6006",
-    "test:browserstack": "node scripts/browserstack-test.mjs",
-    "test:browserstack-browserstack": "browserstack-node-sdk node scripts/browserstack-test.mjs"
+    "test:browserstack": "node scripts/browserstack-test.mjs"
   }
 }
