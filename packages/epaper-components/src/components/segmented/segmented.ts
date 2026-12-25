@@ -7,6 +7,7 @@ import {
   patchAttr,
   patchText,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 
 /**
@@ -44,6 +45,7 @@ export class ESegmented extends EpaperElement {
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['value']);
       this._wired = true;
       const container = document.createElement('div');
       container.className = 'ink-segmented';

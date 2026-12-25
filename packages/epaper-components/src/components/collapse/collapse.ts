@@ -9,6 +9,7 @@ import {
   patchAttr,
   patchText,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 
 /** The rendered parts of one panel, kept so a re-sync patches instead of rebuilds. */
@@ -70,6 +71,8 @@ export class ECollapse extends EpaperElement {
     if (!this._wired) {
       this._wired = true;
       this._build();
+      // The setter works on the rendered panels, so it runs after the build.
+      upgradeProps(this, ['value']);
     } else {
       // Nothing observed the carriers while the host was detached.
       this._sync();

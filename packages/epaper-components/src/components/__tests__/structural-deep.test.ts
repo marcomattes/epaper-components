@@ -37,6 +37,8 @@ beforeAll(async () => {
   // v2.0.0 maturity work — see the "v2.0.0" sections at the end of this file.
   await import('../textarea/textarea');
   await import('../tabs/tabs');
+  await import('../segmented/segmented');
+  await import('../collapse/collapse');
   await import('../steps/steps');
   await import('../title/title');
   await import('../text/text');
@@ -4427,5 +4429,40 @@ describe('properties assigned before the element is defined · v2.1.0', () => {
     mount('<div></div>').append(early);
     expect(JSON.parse(early.getAttribute('events')!)).toEqual(events);
     expect(Object.hasOwn(early, 'events')).toBe(false);
+  });
+
+  it.each([
+    [
+      'e-tabs',
+      '<e-tab key="a" label="A">one</e-tab><e-tab key="b" label="B">two</e-tab>',
+      'b',
+      '.ink-tabs__tab[aria-selected="true"]',
+      'B',
+    ],
+    [
+      'e-segmented',
+      '<e-segment value="a" label="A"></e-segment><e-segment value="b" label="B"></e-segment>',
+      'b',
+      '.ink-segmented__btn[aria-checked="true"]',
+      'B',
+    ],
+    [
+      'e-collapse',
+      '<e-collapse-panel key="a" heading="A">one</e-collapse-panel><e-collapse-panel key="b" heading="B">two</e-collapse-panel>',
+      ['b'],
+      'details[open] summary',
+      'B',
+    ],
+  ] as const)('%s applies an early value', async (tag, items, value, selector, label) => {
+    const early = document.implementation.createHTMLDocument('').createElement(tag);
+    early.innerHTML = items;
+    Object.assign(early, { value });
+    mount('<div></div>').append(early);
+    await settled();
+    expect(Object.hasOwn(early, 'value')).toBe(false);
+    expect((early as HTMLElement & { value: unknown }).value).toEqual(value);
+    const active = early.querySelectorAll(selector);
+    expect(active).toHaveLength(1);
+    expect(active[0]!.textContent).toContain(label);
   });
 });

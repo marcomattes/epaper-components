@@ -9,6 +9,7 @@ import {
   patchText,
   randId,
   runCleanups,
+  upgradeProps,
 } from '../../core/dom';
 import { iconSvg } from '../../core/icons';
 import '../badge/badge';
@@ -104,6 +105,7 @@ export class ETabs extends EpaperElement {
 
   connectedCallback() {
     if (!this._wired) {
+      upgradeProps(this, ['value']);
       this._wired = true;
       const wrap = document.createElement('div');
       wrap.className = 'ink-tabs';

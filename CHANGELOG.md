@@ -40,7 +40,8 @@ The changes a page can notice are listed under "Changed".
   text are announced.
 - `value` set before the element is connected (or before it is defined) is
   kept on `<e-input>`, `<e-textarea>`, `<e-slider>`, `<e-rating>`,
-  `<e-pin-input>`, `<e-keypad>` and `<e-signature>`.
+  `<e-pin-input>`, `<e-keypad>` and `<e-signature>`. `value` set before
+  `<e-tabs>`, `<e-segmented>` or `<e-collapse>` is defined is applied.
 - `<e-form>`: errors clear when a control fires `e-change`; a blocked submit
   focuses the first failing control, composites included.
 - `default-value` / `default-checked` apply at first render, not only on
