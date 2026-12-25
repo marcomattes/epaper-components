@@ -2,6 +2,8 @@
 
 # `<e-text>`
 
+<p><img alt="e-text screenshot" src="../__tests__/__screenshots__/typography-text-allkinds-chromium-linux.png" width="480" /></p>
+
 Typography wrapper with semantic tag and visual kind selectors.
 
 Children are used as the text content.

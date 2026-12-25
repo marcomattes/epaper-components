@@ -2,6 +2,8 @@
 
 # `<e-back-top>`
 
+<p><img alt="e-back-top screenshot" src="../__tests__/__screenshots__/navigation-backtop-default-chromium-linux.png" width="480" /></p>
+
 Floating button that scrolls the window (or a target) to the top.
 
 Hidden until the scroll position passes `visibility-height`. Click triggers

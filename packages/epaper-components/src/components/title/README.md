@@ -2,6 +2,8 @@
 
 # `<e-title>`
 
+<p><img alt="e-title screenshot" src="../__tests__/__screenshots__/typography-title-alllevels-chromium-linux.png" width="480" /></p>
+
 Heading element rendered as `<h1>`…`<h6>` based on `level`.
 
 Children are used as the heading text.

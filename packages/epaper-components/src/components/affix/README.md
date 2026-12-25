@@ -2,6 +2,8 @@
 
 # `<e-affix>`
 
+<p><img alt="e-affix screenshot" src="../__tests__/__screenshots__/layout-affix-default-chromium-linux.png" width="480" /></p>
+
 Wraps slotted content in a `position: sticky` container.
 
 Use to keep a sidebar, toolbar or header pinned while the page scrolls.

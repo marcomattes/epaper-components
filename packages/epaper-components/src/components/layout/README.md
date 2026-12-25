@@ -2,6 +2,8 @@
 
 # `<e-layout>`
 
+<p><img alt="e-layout screenshot" src="../__tests__/__screenshots__/layout-layout-headercontentfooter-chromium-linux.png" width="480" /></p>
+
 Page-level layout container that arranges header, sider, content and footer children.
 
 Since v1.0.1.

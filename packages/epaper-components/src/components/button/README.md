@@ -2,6 +2,8 @@
 
 # `<e-button>`
 
+<p><img alt="e-button screenshot" src="../__tests__/__screenshots__/primitives-button-allvariants-chromium-linux.png" width="480" /></p>
+
 Primary button with three visual variants.
 
 Children are used as the button label.

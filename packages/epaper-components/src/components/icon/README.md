@@ -2,6 +2,8 @@
 
 # `<e-icon>`
 
+<p><img alt="e-icon screenshot" src="../__tests__/__screenshots__/primitives-icon-allicons-chromium-linux.png" width="480" /></p>
+
 Inline SVG icon resolved by name from the built-in icon set.
 
 Since v1.0.1.

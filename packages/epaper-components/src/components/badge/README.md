@@ -2,6 +2,8 @@
 
 # `<e-badge>`
 
+<p><img alt="e-badge screenshot" src="../__tests__/__screenshots__/primitives-badge-allvariants-chromium-linux.png" width="480" /></p>
+
 Inline label badge with variant and size treatments.
 
 Children are used as the badge text.

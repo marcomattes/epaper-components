@@ -2,6 +2,8 @@
 
 # `<e-anchor>`
 
+<p><img alt="e-anchor screenshot" src="../__tests__/__screenshots__/navigation-anchor-default-chromium-linux.png" width="480" /></p>
+
 In-page navigation that highlights the current section while scrolling.
 
 Reads its items from child `<e-anchor-item>` elements and keeps them live:
